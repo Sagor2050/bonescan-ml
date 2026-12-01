@@ -230,3 +230,104 @@ button.demo {
   color: var(--ink);
   font-weight: 550;
 }
+
+/* Mobile layout */
+@media (max-width: 767px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+    padding: 1.5rem 1rem 2rem;
+  }
+
+  .heroText h1 {
+    font-size: 2.125rem;
+    line-height: 1.15;
+    margin-bottom: 1rem;
+  }
+
+  .heroText p {
+    max-width: 100%;
+    font-size: 1rem;
+    line-height: 1.5;
+  }
+
+  .actions {
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+
+  .actions > a {
+    min-height: 44px;
+    box-sizing: border-box;
+  }
+
+  button.demo {
+    margin-top: 0.75rem;
+  }
+
+  .stage {
+    width: 100%;
+    height: clamp(20rem, 100vw, 28rem);
+    box-sizing: border-box;
+    border-radius: 1rem;
+  }
+
+  .notice {
+    top: 0.5rem;
+    left: 0.5rem;
+    max-width: calc(100% - 1rem);
+    font-size: 0.8125rem;
+  }
+
+  .notice svg {
+    flex-shrink: 0;
+  }
+
+  .turn {
+    right: 0.5rem;
+    bottom: 0.5rem;
+    min-height: 44px;
+  }
+
+  .still {
+    object-fit: contain;
+  }
+
+  .loading {
+    padding: 4rem 1rem;
+  }
+
+  .band {
+    padding: 2rem 1rem;
+  }
+
+  .features {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.5rem;
+  }
+
+  .about {
+    padding: 2rem 1rem;
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    margin: 1rem 0;
+  }
+
+  .columns > div {
+    padding: 1rem;
+  }
+
+  .desktopSignIn {
+  display: none;
+}
+
+.aboutLink {
+  border: 0;
+  background: transparent;
+  font-size: 0.875rem;
+  padding: 0.5rem 0.75rem;
+}
+}
