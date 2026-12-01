@@ -4,8 +4,10 @@
 -- chosen, such as those outside coverage, aren't compared.
 --
 -- If a project already holds a repeated finding, this stops with the repeated key
--- and changes nothing. Nothing is deleted for you. Find them with:
---   select report_id, bone, side, public.sorted_parts(part), count(*)
+-- and changes nothing, not even the function below. Nothing is deleted for you.
+-- Find them with this, which doesn't need that function:
+--   select report_id, bone, side,
+--          array(select p from unnest(part) as p order by p) as parts, count(*)
 --   from public.findings where bone <> ''
 --   group by 1, 2, 3, 4 having count(*) > 1;
 
