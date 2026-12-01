@@ -55,3 +55,25 @@
 .names li:not(:last-child)::after {
   content: ',\00a0';
 }
+
+/* Mobile footer layout */
+@media (max-width: 767px) {
+  .footer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem 1rem;
+    padding: 1.25rem 1rem;
+  }
+
+  .about {
+    grid-column: 1 / -1;
+    max-width: 100%;
+  }
+
+  .column {
+    min-width: 0;
+  }
+
+  .names {
+    max-width: 100%;
+  }
+}
