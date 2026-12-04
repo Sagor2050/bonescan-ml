@@ -95,6 +95,29 @@ select testkit.must_fail(
     values ('reports', 'aaaaaaaa-0000-0000-0000-000000000001/planted.pdf')$$,
   'B plants a file in A''s folder');
 
+-- A report from pictures keeps them in a folder of their own (S8.1). Only its
+-- owner can reach them.
+select testkit.act_as('bbbbbbbb-0000-0000-0000-000000000002');
+insert into public.reports (id, source, raw_text, exam_date, exam_date_source, file_path)
+values ('44444444-0000-0000-0000-000000000004', 'pictures', 'checked text', '2026-09-14',
+        'report', 'bbbbbbbb-0000-0000-0000-000000000002/44444444-0000-0000-0000-000000000004');
+insert into storage.objects (bucket_id, name) values
+  ('reports', 'bbbbbbbb-0000-0000-0000-000000000002/44444444-0000-0000-0000-000000000004/1.png'),
+  ('reports', 'bbbbbbbb-0000-0000-0000-000000000002/44444444-0000-0000-0000-000000000004/2.jpg');
+select testkit.must_affect($$select * from storage.objects$$, 2, 'B reads own pictures');
+select testkit.must_fail(
+  $$insert into public.reports (source, raw_text, exam_date, exam_date_source)
+    values ('photo', 'x', '2026-01-01', 'patient')$$,
+  'unknown report source');
+select testkit.act_as('aaaaaaaa-0000-0000-0000-000000000001');
+select testkit.must_affect(
+  $$select * from storage.objects where name like 'bbbbbbbb%'$$, 0, 'A sees none of B''s pictures');
+select testkit.must_affect(
+  $$delete from storage.objects where name like 'bbbbbbbb%'$$, 0, 'A can''t delete B''s pictures');
+select testkit.act_as('bbbbbbbb-0000-0000-0000-000000000002');
+select testkit.must_affect($$delete from storage.objects$$, 2, 'B deletes own pictures');
+select testkit.must_affect($$delete from public.reports$$, 1, 'B deletes own picture report');
+
 -- An account with an unconfirmed email can't store reports (S6.1).
 select testkit.act_as('cccccccc-0000-0000-0000-000000000003');
 select testkit.must_fail(

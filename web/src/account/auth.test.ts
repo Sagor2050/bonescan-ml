@@ -176,6 +176,40 @@ describe('deleting an account', () => {
     expect(leave).toHaveBeenCalled()
   })
 
+  test('removes the pictures inside a picture report’s folder (S8.1)', async () => {
+    const { c, leave } = fake()
+    const stored = new Set([`${USER}/a.pdf`, `${USER}/r2/1.png`, `${USER}/r2/2.jpg`])
+    const files = {
+      // A folder is listed as an entry with no id, as Storage does.
+      list: vi.fn(async (folder: string) => {
+        const names = new Map<string, string | null>()
+        for (const path of stored) {
+          if (!path.startsWith(`${folder}/`)) continue
+          const [name, ...rest] = path.slice(folder.length + 1).split('/')
+          names.set(name, rest.length > 0 ? null : 'file-id')
+        }
+        return {
+          data: [...names].map(([name, id]) => ({ name, id })),
+          error: null,
+        }
+      }),
+      remove: vi.fn(async (paths: string[]) => {
+        paths.forEach((path) => stored.delete(path))
+        return { data: paths.map((name) => ({ name })), error: null }
+      }),
+    }
+    ;(c.storage.from as ReturnType<typeof vi.fn>).mockReturnValue(files)
+
+    await deleteAccount('secret', c, leave)
+
+    expect(files.remove).toHaveBeenCalledWith([
+      `${USER}/a.pdf`,
+      `${USER}/r2/1.png`,
+      `${USER}/r2/2.jpg`,
+    ])
+    expect(stored.size).toBe(0)
+  })
+
   test('keeps going until no files are left', async () => {
     const { c, remove, leave } = fake({ pages: [['a.pdf'], ['b.pdf']] })
 

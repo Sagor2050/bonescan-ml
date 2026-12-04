@@ -13,7 +13,8 @@ export type SavedFinding = Finding & {
 
 export type SavedReport = {
   id: string
-  source: 'pdf' | 'pasted'
+  source: 'pdf' | 'pasted' | 'pictures'
+  /** The PDF's path, or for pictures the folder that holds them (S8.1). */
   file_path: string
   raw_text: string
   exam_date: string
@@ -92,18 +93,67 @@ export async function loadReportPdf(report: SavedReport): Promise<ArrayBuffer> {
   return data.arrayBuffer()
 }
 
+/** One original picture of a report, or its one scanned PDF (S8.1). */
+export type ReportPicture = { page: number; name: string; blob: Blob }
+
+// The pictures a report was added from, exactly as added, in page order. Each
+// is named for its page, as in 2.jpg.
+export async function loadReportPictures(
+  report: SavedReport,
+): Promise<ReportPicture[]> {
+  const failed = new Error('The pictures of your report could not be loaded.')
+  if (!supabase || report.source !== 'pictures') throw failed
+  const files = supabase.storage.from(REPORTS_BUCKET)
+  const { data: listed, error } = await files.list(report.file_path, {
+    limit: 100,
+  })
+  if (error) throw failed
+
+  const pages = listed
+    .map((file) => ({ name: file.name, page: Number.parseInt(file.name, 10) }))
+    .filter(({ page }) => Number.isInteger(page) && page > 0)
+    .sort((a, b) => a.page - b.page)
+  return Promise.all(
+    pages.map(async ({ name, page }) => {
+      const { data, error: downloadError } = await files.download(
+        `${report.file_path}/${name}`,
+      )
+      if (downloadError) throw failed
+      return { page, name, blob: data }
+    }),
+  )
+}
+
 // Deletes a report for good (S1.3). The file goes first: if that fails, the row
 // is still there to try again from. The other way round could leave the file
 // online with nothing pointing to it (NFR10). The database removes the findings
 // along with the report.
 export async function deleteReport(
-  report: Pick<SavedReport, 'id' | 'file_path'>,
+  report: Pick<SavedReport, 'id' | 'file_path' | 'source'>,
   client: SupabaseClient | null = supabase,
 ): Promise<void> {
   const failed = new Error('The report could not be deleted.')
   if (!client) throw failed
 
-  if (report.file_path) {
+  if (report.file_path && report.source === 'pictures') {
+    // Every picture in the report's folder, then a check that none are left.
+    const folder = report.file_path
+    const files = client.storage.from(REPORTS_BUCKET)
+    const { data: inFolder, error: listError } = await files.list(folder, {
+      limit: 100,
+    })
+    if (listError) throw failed
+    if (inFolder.length > 0) {
+      const { error } = await files.remove(
+        inFolder.map((file) => `${folder}/${file.name}`),
+      )
+      if (error) throw failed
+      const { data: left, error: checkError } = await files.list(folder, {
+        limit: 100,
+      })
+      if (checkError || left.length > 0) throw failed
+    }
+  } else if (report.file_path) {
     const files = client.storage.from(REPORTS_BUCKET)
     const { error } = await files.remove([report.file_path])
     if (error) throw failed

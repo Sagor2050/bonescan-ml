@@ -122,8 +122,9 @@ export async function signOut(
   leave()
 }
 
-// Every original file in the account's folder (Plan B.1). A page at a time, since
-// a page can't list more than this. Storage reports no error when access rules
+// Every original file in the account's folder (Plan B.1), including the
+// pictures in each picture report's own folder (S8.1). A page at a time, since a
+// page can't list more than this. Storage reports no error when access rules
 // stop a delete, so removing nothing counts as failing.
 async function removeAllFiles(client: SupabaseClient, userId: string) {
   const files = client.storage.from(REPORTS_BUCKET)
@@ -134,9 +135,20 @@ async function removeAllFiles(client: SupabaseClient, userId: string) {
     if (listError) throw new Error(TRY_AGAIN)
     if (listed.length === 0) return
 
-    const { data: removed, error } = await files.remove(
-      listed.map((file) => `${userId}/${file.name}`),
-    )
+    const paths: string[] = []
+    for (const entry of listed) {
+      // Storage lists a folder as an entry with no id.
+      if (entry.id !== null) {
+        paths.push(`${userId}/${entry.name}`)
+        continue
+      }
+      const folder = `${userId}/${entry.name}`
+      const { data: inside, error } = await files.list(folder, { limit: 100 })
+      if (error) throw new Error(TRY_AGAIN)
+      paths.push(...inside.map((file) => `${folder}/${file.name}`))
+    }
+
+    const { data: removed, error } = await files.remove(paths)
     if (error || removed.length === 0) throw new Error(TRY_AGAIN)
   }
 }
