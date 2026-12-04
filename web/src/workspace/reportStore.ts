@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { REPORTS_BUCKET, supabase } from '../account/supabase.ts'
 import type { DraftFinding } from '../add-report/draftReport.ts'
 import type { Finding } from '../findings/types.ts'
+import { removeScanImageFiles } from './scanImages.ts'
 
 // A confirmed report and its findings as the database holds them (Plan B.1).
 // Only a confirmed report ever reaches the model (Plan B.3).
@@ -134,6 +135,9 @@ export async function deleteReport(
 ): Promise<void> {
   const failed = new Error('The report could not be deleted.')
   if (!client) throw failed
+
+  // Its scan images go first (S1.3). The database removes their rows with it.
+  await removeScanImageFiles(report.id, client, failed)
 
   if (report.file_path && report.source === 'pictures') {
     // Every picture in the report's folder, then a check that none are left.
