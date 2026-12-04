@@ -76,28 +76,50 @@ the team keeps outside this repository.
 
 ## Getting started
 
-You need [Node 24](https://nodejs.org/) and
-[Python 3.11](https://www.python.org/downloads/).
+### Once
+
+1. Install [Node 24](https://nodejs.org/),
+   [Python 3.11](https://www.python.org/downloads/), and Tesseract, which reads
+   reports added as pictures. On a Mac: `brew install tesseract`.
+2. From the top folder of the repository, install the app's packages:
+
+   ```sh
+   (cd web && npm ci && npx playwright install chromium)
+   (cd reader && python3.11 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt)
+   ```
+
+3. Add the keys for the team's Supabase project to `web/.env.live` and
+   `reader/.env`, following steps 3 and 4 of the
+   [teammate setup guide](docs/teammate-setup.md).
+
+### Every time
+
+Start these in two terminals and leave both running, then open
+http://localhost:5173.
 
 ```sh
-# Web app, at http://localhost:5173
-cd web
-npm ci
-npx playwright install chromium   # browser for the end-to-end tests
-npm run dev
-
-# Report reader, at http://localhost:8000/health (in a second terminal)
-cd reader
-python3.11 -m venv .venv
-.venv/bin/pip install -r requirements-dev.txt
-.venv/bin/uvicorn app.main:app --reload
+cd reader && .venv/bin/uvicorn app.main:app --reload --env-file .env
 ```
 
-On Windows, use `.venv\Scripts\` instead of `.venv/bin/`. Test and lint
-commands are in [AGENTS.md](AGENTS.md#tech-stack-and-commands).
+```sh
+cd web && npm run dev -- --mode live
+```
 
-This runs the app without accounts. To connect it to the team's Supabase
-project, follow the [teammate setup guide](docs/teammate-setup.md).
+Both flags matter. Without `--env-file .env` the reader refuses every report,
+and without `--mode live` the web app has no accounts.
+
+### Good to know
+
+- **Without keys:** plain `npm run dev` runs the web app with no accounts and
+  shows the fictional sample reports. That's enough for work on the screens
+  and the skeleton.
+- **Database changes:** after pulling, if `supabase/migrations/` has a new
+  file, whoever runs the Supabase project runs it in the SQL Editor. Until
+  then, saving can fail with "Your report could not be saved."
+- **Windows:** use Git Bash, and `.venv/Scripts/` instead of `.venv/bin/`.
+- **Tests and lint:** see [AGENTS.md](AGENTS.md#tech-stack-and-commands).
+- **Something wrong?** See
+  [If something goes wrong](docs/teammate-setup.md#if-something-goes-wrong).
 
 ## Contributing
 
