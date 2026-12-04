@@ -17,6 +17,17 @@ test('says it is a standard skeleton, not the patient’s own bones', async ({
   ).toBeVisible()
 })
 
+test('credits the skeleton model and its license on the model itself', async ({
+  page,
+}) => {
+  await openViewer(page)
+  const model = page.getByRole('region', { name: '3D skeleton' })
+  await expect(model.getByText(/Skeleton model from/)).toBeVisible()
+  await expect(model.getByRole('link', { name: 'Z-Anatomy' })).toBeVisible()
+  await expect(model.getByRole('link', { name: 'BodyParts3D' })).toBeVisible()
+  await expect(model.getByRole('link', { name: 'CC BY-SA 4.0' })).toBeVisible()
+})
+
 test('starts from the front, with the patient’s left on the viewer’s right', async ({
   page,
 }) => {

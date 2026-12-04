@@ -31,14 +31,30 @@ also names BodyParts3D as "CC-BY-SA 2.1 Japan".
 CC BY-SA 4.0. This applies to the model file only. It does not describe the
 license of the rest of this repository.
 
-This note records what Z-Anatomy says. It is not legal advice. Issue #40
-covers how the license applies to the app.
+This note records what Z-Anatomy says. It is not legal advice.
 
 Credit lines that Z-Anatomy asks for:
 
 - "BodyParts3D - The Database Center for Life Science - CC-BY-SA 2.1 Japan"
   (<https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html>)
 - "Z-Anatomy - The libre 3D atlas of anatomy - CC-BY-SA 4.0"
+
+### Credit in the app
+
+CC BY-SA 4.0 (section 3) asks anyone who shares a changed copy to name the
+creators, link to the source and the license, say that the material was
+changed, and share the changed copy under the same license (ShareAlike). The
+app does this in two places, both linking to the addresses in `web/src/ui/modelSources.ts`:
+
+- **On the model.** Under the skeleton viewer, on each report and on the
+  timeline, a line names Z-Anatomy and BodyParts3D, says the model was
+  changed for BoneScan3D, and links to CC BY-SA 4.0.
+- **In the footer, on every screen,** including the homepage with its turning
+  skeleton. It gives both credit lines above, with links to each project and
+  each license, says what we changed, and links to this file.
+
+The license also forbids adding technical restrictions to a shared copy, and
+`skeleton.glb` is served as a plain file with none.
 
 ## What we changed
 

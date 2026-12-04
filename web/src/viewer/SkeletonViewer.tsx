@@ -3,6 +3,7 @@ import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Sphere, Vector3, type Object3D } from 'three'
 import { InfoIcon, MinusIcon, PlusIcon, ResetViewIcon } from '../ui/icons.tsx'
+import ModelCredit from '../ui/ModelCredit.tsx'
 import { useWorkspace } from '../workspace/workspaceState.ts'
 import { boneLabel, useBones, type Bone } from './bones.ts'
 import {
@@ -308,14 +309,17 @@ function SkeletonViewer({ markers }: { markers: MarkerSpec[] }) {
       </div>
 
       <div className={styles.below}>
-        <p className={styles.help}>
-          <strong aria-live="polite">
-            {selectedBone
-              ? `Your ${selectedBone.side} ${boneLabel(selectedBone)}`
-              : 'Click a bone to see its name.'}
-          </strong>{' '}
-          Drag to turn. Scroll to zoom. Right-drag to move sideways.
-        </p>
+        <div className={styles.captions}>
+          <p className={styles.help}>
+            <strong aria-live="polite">
+              {selectedBone
+                ? `Your ${selectedBone.side} ${boneLabel(selectedBone)}`
+                : 'Click a bone to see its name.'}
+            </strong>{' '}
+            Drag to turn. Scroll to zoom. Right-drag to move sideways.
+          </p>
+          <ModelCredit className={styles.credit} />
+        </div>
         {/* Only offered once there's a bone to show. */}
         {(shownAloneId || boneToShowAlone) && (
           <div role="group" aria-label="Bones shown">
