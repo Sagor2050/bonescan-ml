@@ -70,6 +70,10 @@ This repository never contains real patient data. Development uses synthetic
 data or public, de-identified datasets only. See
 [AGENTS.md](AGENTS.md#health-data-and-privacy) for the rules.
 
+The reader's accuracy is measured on a set of de-identified real reports that
+the team keeps outside this repository.
+[Building and scoring the test set](docs/test-set.md) explains how.
+
 ## Getting started
 
 You need [Node 24](https://nodejs.org/) and

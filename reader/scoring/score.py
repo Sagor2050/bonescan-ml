@@ -22,6 +22,8 @@ File names are printed, so use names like wrist-01 and never a person's name. A
 report with no key, a key with a mistake, or a report the reader fails on is listed
 as a problem, and the run can't pass until it's fixed. Keep the folder outside this
 repo, and share only what this prints.
+
+docs/test-set.md explains how to build the set and write its keys.
 """
 
 import argparse
