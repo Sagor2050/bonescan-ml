@@ -28,6 +28,34 @@ test.each([
   expect(screen.getByRole('link', { name }).getAttribute('href')).toMatch(href)
 })
 
+test('gives the credit lines Z-Anatomy asks for, with each license', () => {
+  render(<Footer />)
+  const model = screen.getByRole('region', { name: '3D model' })
+  const links = Array.from(model.querySelectorAll('a'), (link) => [
+    link.textContent,
+    link.getAttribute('href'),
+  ])
+  expect(links).toEqual([
+    ['Z-Anatomy', 'https://www.z-anatomy.com'],
+    ['CC BY-SA 4.0', 'https://creativecommons.org/licenses/by-sa/4.0/'],
+    [
+      'BodyParts3D',
+      'https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html',
+    ],
+    [
+      'CC BY-SA 2.1 Japan',
+      'https://creativecommons.org/licenses/by-sa/2.1/jp/deed.en',
+    ],
+    [
+      'What we changed',
+      'https://github.com/Sagor2050/bonescan-ml/blob/main/web/public/shared/models/README.md',
+    ],
+  ])
+  expect(model.textContent).toContain('The Database Center for Life Science')
+  expect(model.textContent).toContain('Changed for BoneScan3D')
+  expect(model.textContent).toContain('shared under the same license')
+})
+
 test('uses the app’s name', () => {
   render(<Footer />)
   expect(screen.getByRole('contentinfo').textContent).toContain('BoneScan3D')
