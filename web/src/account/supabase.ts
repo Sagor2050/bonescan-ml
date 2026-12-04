@@ -29,6 +29,19 @@ const PICTURE_EXTENSIONS: Record<string, string> = {
   'application/pdf': 'pdf',
 }
 
+/**
+ * Where a scan image attached to a report is kept (S7.1). Scan images have a
+ * folder apart from the report's own files, so deleting one never touches them.
+ */
+export function scanImagePath(
+  userId: string,
+  reportId: string,
+  imageId: string,
+  contentType: string,
+) {
+  return `${userId}/scans/${reportId}/${imageId}.${PICTURE_EXTENSIONS[contentType] ?? 'png'}`
+}
+
 /** Where one picture is kept: its page number, then its kind, as in 2.jpg. */
 export function reportPicturePath(folder: string, page: number, file: File) {
   return `${folder}/${page}.${PICTURE_EXTENSIONS[file.type] ?? 'png'}`

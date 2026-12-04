@@ -176,9 +176,15 @@ describe('deleting an account', () => {
     expect(leave).toHaveBeenCalled()
   })
 
-  test('removes the pictures inside a picture report’s folder (S8.1)', async () => {
+  test('removes picture folders and scan images, however deep (S7.1, S8.1)', async () => {
     const { c, leave } = fake()
-    const stored = new Set([`${USER}/a.pdf`, `${USER}/r2/1.png`, `${USER}/r2/2.jpg`])
+    const stored = new Set([
+      `${USER}/a.pdf`,
+      `${USER}/r2/1.png`,
+      `${USER}/r2/2.jpg`,
+      `${USER}/scans/r1/x.png`,
+      `${USER}/scans/r2/y.pdf`,
+    ])
     const files = {
       // A folder is listed as an entry with no id, as Storage does.
       list: vi.fn(async (folder: string) => {
@@ -206,6 +212,8 @@ describe('deleting an account', () => {
       `${USER}/a.pdf`,
       `${USER}/r2/1.png`,
       `${USER}/r2/2.jpg`,
+      `${USER}/scans/r1/x.png`,
+      `${USER}/scans/r2/y.pdf`,
     ])
     expect(stored.size).toBe(0)
   })

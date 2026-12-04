@@ -122,8 +122,28 @@ export async function signOut(
   leave()
 }
 
+type Files = ReturnType<SupabaseClient['storage']['from']>
+
+// A file's path, or every file's path in a folder and the folders inside it.
+// Storage lists a folder as an entry with no id.
+async function filesUnder(
+  files: Files,
+  path: string,
+  entry: { id: string | null },
+): Promise<string[]> {
+  if (entry.id !== null) return [path]
+  const { data: inside, error } = await files.list(path, { limit: 100 })
+  if (error) throw new Error(TRY_AGAIN)
+  const paths: string[] = []
+  for (const child of inside) {
+    paths.push(...(await filesUnder(files, `${path}/${child.name}`, child)))
+  }
+  return paths
+}
+
 // Every original file in the account's folder (Plan B.1), including the
-// pictures in each picture report's own folder (S8.1). A page at a time, since a
+// pictures in each picture report's own folder (S8.1) and the scan images in
+// {user_id}/scans/{report_id}/ (S7.1). A page at a time, since a
 // page can't list more than this. Storage reports no error when access rules
 // stop a delete, so removing nothing counts as failing.
 async function removeAllFiles(client: SupabaseClient, userId: string) {
@@ -137,15 +157,7 @@ async function removeAllFiles(client: SupabaseClient, userId: string) {
 
     const paths: string[] = []
     for (const entry of listed) {
-      // Storage lists a folder as an entry with no id.
-      if (entry.id !== null) {
-        paths.push(`${userId}/${entry.name}`)
-        continue
-      }
-      const folder = `${userId}/${entry.name}`
-      const { data: inside, error } = await files.list(folder, { limit: 100 })
-      if (error) throw new Error(TRY_AGAIN)
-      paths.push(...inside.map((file) => `${folder}/${file.name}`))
+      paths.push(...(await filesUnder(files, `${userId}/${entry.name}`, entry)))
     }
 
     const { data: removed, error } = await files.remove(paths)

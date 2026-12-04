@@ -16,6 +16,8 @@ import { formatExamDate } from './examDate.ts'
 import FindingsList from './FindingsList.tsx'
 import styles from './ReportScreen.module.css'
 import type { SavedFinding, SavedReport } from './reportStore.ts'
+import ScanImages from './ScanImages.tsx'
+import { useScanImages } from './useScanImages.ts'
 import { useReport } from './useReport.ts'
 
 // The 3D code is large, so only this screen loads it.
@@ -27,8 +29,8 @@ function ReportModel({ findings }: { findings: SavedFinding[] }) {
   return <SkeletonViewer markers={markers} />
 }
 
-type Tab = 'report' | 'findings'
-const TABS: Tab[] = ['report', 'findings']
+type Tab = 'report' | 'findings' | 'scans'
+const TABS: Tab[] = ['report', 'findings', 'scans']
 
 // The report starts beside the model (S4.1). If the skeleton can't show everything
 // the report found, the findings come first, so the reason isn't hidden (S2.4).
@@ -39,27 +41,33 @@ function firstTab(findings: SavedFinding[]): Tab {
   return allPlaced ? 'report' : 'findings'
 }
 
-// The panel beside the model holds the report or the findings, and the model takes
-// the rest of the width (Plan A.5). Both stay mounted, so the place in the report
-// isn't lost when switching.
+// The panel beside the model holds the report, the findings, or the scan images
+// (S7.1), and the model takes the rest of the width (Plan A.5). All stay
+// mounted, so the place in the report isn't lost when switching.
 function ReportWorkspace({ report }: { report: SavedReport }) {
   const [tab, setTab] = useState<Tab>(() => firstTab(report.findings))
   const buttons = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
+  const scans = useScanImages(report)
   const labels: Record<Tab, string> = {
     report: 'Your original report',
     findings: `Findings (${report.findings.length})`,
+    scans:
+      scans.state.status === 'ready'
+        ? `Scan images (${scans.state.images.length})`
+        : 'Scan images',
   }
 
   function handleKey(event: KeyboardEvent) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
-    const next = tab === 'report' ? 'findings' : 'report'
+    const by = event.key === 'ArrowRight' ? 1 : -1
+    const next = TABS[(TABS.indexOf(tab) + by + TABS.length) % TABS.length]
     setTab(next)
     buttons.current[next]?.focus()
   }
 
   return (
-    <div className={tab === 'report' ? styles.withReport : styles.withFindings}>
+    <div className={tab === 'findings' ? styles.withFindings : styles.withReport}>
       <div className={styles.panel}>
         <div
           className={styles.tabs}
@@ -103,6 +111,19 @@ function ReportWorkspace({ report }: { report: SavedReport }) {
           hidden={tab !== 'findings'}
         >
           <FindingsList findings={report.findings} showHeading={false} />
+        </div>
+        <div
+          id="panel-scans"
+          className={styles.tabPanel}
+          role="tabpanel"
+          aria-labelledby="tab-scans"
+          hidden={tab !== 'scans'}
+        >
+          <ScanImages
+            report={report}
+            state={scans.state}
+            setImages={scans.setImages}
+          />
         </div>
       </div>
       <ReportModel findings={report.findings} />
