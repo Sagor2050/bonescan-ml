@@ -2,6 +2,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import {
   REPORTS_BUCKET,
   reportFilePath,
+  reportPicturePath,
+  reportPicturesFolder,
   supabase,
 } from '../account/supabase.ts'
 import type { DraftReport } from './draftReport.ts'
@@ -29,20 +31,38 @@ export async function saveReport(
   if (userError || !user) throw new Error('Sign in to save your report.')
 
   const id = crypto.randomUUID()
-  const filePath = draft.file ? reportFilePath(user.id, id) : ''
   const files = client.storage.from(REPORTS_BUCKET)
-
-  if (draft.file) {
-    const { error } = await files.upload(filePath, draft.file, {
-      contentType: 'application/pdf',
-      upsert: false,
-    })
-    if (error) throw new Error('Your report could not be saved. Please try again.')
+  // Each original file and where it goes: the PDF, or the pictures in page order.
+  let filePath = ''
+  let uploads: { path: string; file: File }[] = []
+  if (draft.source === 'pictures') {
+    filePath = reportPicturesFolder(user.id, id)
+    uploads = draft.pictures.map((file, index) => ({
+      path: reportPicturePath(filePath, index + 1, file),
+      file,
+    }))
+  } else if (draft.file) {
+    filePath = reportFilePath(user.id, id)
+    uploads = [{ path: filePath, file: draft.file }]
   }
+  const uploaded: string[] = []
 
   async function undo() {
     await client!.from('reports').delete().eq('id', id)
-    if (filePath) await files.remove([filePath])
+    if (uploaded.length > 0) await files.remove(uploaded)
+  }
+
+  for (const { path, file } of uploads) {
+    const { error } = await files.upload(path, file, {
+      contentType: file.type || 'application/pdf',
+      upsert: false,
+    })
+    if (error) {
+      // No report row exists yet, so only the pictures already sent go.
+      if (uploaded.length > 0) await files.remove(uploaded)
+      throw new Error('Your report could not be saved. Please try again.')
+    }
+    uploaded.push(path)
   }
 
   const { error: reportError } = await client.from('reports').insert({

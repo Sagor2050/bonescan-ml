@@ -11,7 +11,14 @@ export type Status =
   | 'outside_coverage'
   | 'side_not_stated'
   | 'bone_not_stated'
-export type RefusalCode = 'not_pdf' | 'too_large' | 'too_many_pages' | 'no_text'
+export type RefusalCode =
+  | 'not_pdf'
+  | 'too_large'
+  | 'too_many_pages'
+  | 'no_text'
+  | 'not_image'
+  | 'too_many_images'
+  | 'unreadable_page'
 
 /** [x0, top, x1, bottom] in PDF points from the top-left of the displayed page. */
 export type Box = [number, number, number, number]
@@ -58,6 +65,19 @@ export interface ReadResponse {
 export interface Refusal {
   refusal: RefusalCode
   message: string
+  /** Only for unreadable_page: the pages, counted from 1, that couldn't be read. */
+  pages?: number[]
+}
+
+/** The text read from one picture or scanned page (S8.1). */
+export interface OcrPage {
+  page: number
+  text: string
+}
+
+/** What POST /ocr returns: each page's text, in the order the pages were sent. */
+export interface OcrResponse {
+  pages: OcrPage[]
 }
 
 export function isPdfWording(wording: Wording): wording is PdfWording {
