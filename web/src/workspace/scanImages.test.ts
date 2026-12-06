@@ -3,6 +3,7 @@ import { describe, expect, test, vi } from 'vitest'
 import {
   attachProblem,
   attachScanImages,
+  labelScanImage,
   removeScanImage,
   scanImageType,
 } from './scanImages.ts'
@@ -164,5 +165,48 @@ describe('removeScanImage', () => {
   test('fails when the database removed nothing', async () => {
     const { client } = fakeClient({ deleted: [] })
     await expect(removeScanImage(image, client)).rejects.toThrow()
+  })
+})
+
+describe('labelScanImage', () => {
+  function labelClient(result: { data: unknown; error: Error | null }) {
+    const calls: unknown[] = []
+    const client = {
+      from: (table: string) => {
+        calls.push(table)
+        return {
+          update: (row: unknown) => {
+            calls.push(row)
+            return {
+              eq: (column: string, value: string) => {
+                calls.push([column, value])
+                return { select: () => ({ single: async () => result }) }
+              },
+            }
+          },
+        }
+      },
+    }
+    return { client: client as unknown as SupabaseClient, calls }
+  }
+
+  test('saves only the view, on that scan image, and never touches findings', async () => {
+    const saved = { id: 'img', view: 'lateral' }
+    const { client, calls } = labelClient({ data: saved, error: null })
+    expect(await labelScanImage({ id: 'img' }, 'lateral', client)).toEqual(saved)
+    expect(calls).toEqual(['scan_images', { view: 'lateral' }, ['id', 'img']])
+  })
+
+  test('clearing the label saves an empty view', async () => {
+    const { client, calls } = labelClient({ data: { id: 'img', view: null }, error: null })
+    await labelScanImage({ id: 'img' }, null, client)
+    expect(calls[1]).toEqual({ view: null })
+  })
+
+  test('says so when the view could not be saved', async () => {
+    const { client } = labelClient({ data: null, error: new Error('no') })
+    await expect(labelScanImage({ id: 'img' }, 'front', client)).rejects.toThrow(
+      "couldn't save the view",
+    )
   })
 })
