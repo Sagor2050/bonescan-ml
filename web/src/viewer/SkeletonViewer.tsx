@@ -1,7 +1,20 @@
-import { CameraControls, useGLTF } from '@react-three/drei'
-import { Canvas, useThree, type ThreeEvent } from '@react-three/fiber'
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Sphere, Vector3, type Object3D } from 'three'
+import { CameraControls, Outlines, useGLTF } from '@react-three/drei'
+import {
+  Canvas,
+  createPortal,
+  useThree,
+  type ThreeEvent,
+} from '@react-three/fiber'
+import {
+  Fragment,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
+import { Mesh, ShaderMaterial, Sphere, Vector3, type Object3D } from 'three'
 import { InfoIcon, MinusIcon, PlusIcon, ResetViewIcon } from '../ui/icons.tsx'
 import ModelCredit from '../ui/ModelCredit.tsx'
 import { useWorkspace } from '../workspace/workspaceState.ts'
@@ -27,6 +40,7 @@ import SceneLights from './SceneLights.tsx'
 import {
   boneBox,
   boneIdOf,
+  boneMeshes,
   highlightBone,
   markerPosition,
   MODEL_URL,
@@ -48,6 +62,52 @@ function moveCameraTo(
   void controls.setLookAt(...position, ...target, true)
 }
 
+// The clicked bone's outline (#114): drawn around the bone itself, so it is seen
+// where the patient is looking, with the name below to say which bone it is.
+// It surrounds the bone rather than recoloring it, so it can't be confused with
+// a highlighted whole-bone fracture (S3.1), and the label names the bone in words
+// (NFR12).
+const OUTLINE_COLOR = '#0f5e66'
+const OUTLINE_PIXELS = 4
+// The outline is drawn before the bones and ignores depth, so every bone then
+// draws over it. Only the rim outside the bone is left, and it never shows on
+// the bone itself, as it would on thin bones seen from afar.
+const OUTLINE_RENDER_ORDER = -1
+
+function BoneOutline({ bone }: { bone: Object3D }) {
+  const meshes = useMemo(() => boneMeshes(bone), [bone])
+  const invalidate = useThree((state) => state.invalidate)
+  // drei doesn't take these as props. Its outline meshes exist by now, since
+  // they are made in layout effects.
+  useEffect(() => {
+    for (const mesh of meshes) {
+      for (const child of mesh.children) {
+        child.traverse((object) => {
+          if (object instanceof Mesh && object.material instanceof ShaderMaterial) {
+            object.material.depthTest = false
+            object.material.depthWrite = false
+          }
+        })
+      }
+    }
+    invalidate()
+  }, [meshes, invalidate])
+  return meshes.map((mesh) => (
+    <Fragment key={mesh.uuid}>
+      {createPortal(
+        // Without drei's `screenspace`, thickness is in pixels, so the outline
+        // stays the same width at any zoom.
+        <Outlines
+          color={OUTLINE_COLOR}
+          thickness={OUTLINE_PIXELS}
+          renderOrder={OUTLINE_RENDER_ORDER}
+        />,
+        mesh,
+      )}
+    </Fragment>
+  ))
+}
+
 // Movement of more pixels than this between press and release is a drag.
 const CLICK_DRAG_LIMIT = 4
 
@@ -59,6 +119,7 @@ function Skeleton({
   selectionCount,
   shownAloneId,
   imageTurn,
+  selectedBoneId,
   onSelectBone,
   onSelectFinding,
 }: {
@@ -69,6 +130,7 @@ function Skeleton({
   selectionCount: number
   shownAloneId: string | null
   imageTurn: ImageTurn | null
+  selectedBoneId: string | null
   onSelectBone: (bone: Bone | null) => void
   onSelectFinding: (findingId: string) => void
 }) {
@@ -141,6 +203,18 @@ function Skeleton({
     void controls.setLookAt(...position, ...target, true)
   }, [byId, controls, imageTurn, markers, skeleton])
 
+  // A clicked bone becomes the point the camera turns and zooms around (#114).
+  // The view slides over to center it, keeping the angle and the distance, so
+  // the patient still sees the bone from where they were looking.
+  const selectedBone = selectedBoneId
+    ? skeleton.getObjectByName(selectedBoneId)
+    : undefined
+  useEffect(() => {
+    if (!controls || !selectedBone) return
+    const center = boneBox(selectedBone).getCenter(new Vector3())
+    void controls.moveTo(center.x, center.y, center.z, true)
+  }, [controls, selectedBone])
+
   // Showing a bone on its own also brings it into the view.
   useEffect(() => {
     showOnlyBone(skeleton, shownAloneId)
@@ -168,6 +242,7 @@ function Skeleton({
   return (
     <>
       <primitive object={skeleton} onClick={handleClick} />
+      {selectedBone && <BoneOutline bone={selectedBone} />}
       {markers.map((marker) => {
         const bone = skeleton.getObjectByName(marker.boneId)
         const shown = !shownAloneId || marker.boneId === shownAloneId
@@ -306,6 +381,7 @@ function SkeletonViewer({
                 selectionCount={selectionCount}
                 shownAloneId={shownAloneId}
                 imageTurn={imageTurn}
+                selectedBoneId={selectedBone?.id ?? null}
                 onSelectBone={(bone) => {
                   setSelectedBone(bone)
                   if (bone) onBoneClick?.(bone)
@@ -320,7 +396,9 @@ function SkeletonViewer({
                 makeDefault
                 minDistance={MIN_DISTANCE}
                 maxDistance={MAX_DISTANCE}
-                dollyToCursor
+                // With a bone or a fracture chosen, zooming goes toward it
+                // rather than the pointer (#114).
+                dollyToCursor={!selectedBone && !selectedFindingId}
                 smoothTime={0.2}
               />
               <ExposeForTests controls={controls} />
