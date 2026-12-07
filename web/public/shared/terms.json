@@ -1,0 +1,293 @@
+{
+  "about": "The one list of report words the app explains (F9: S9.1, S9.2). Bones are not listed here: a bone word is explained by its everyday name in bones.json. Each explanation is at most two sentences at or below grade 8, and a teammate checks every one before release (NFR6). A spelling written in capitals, such as AP, matches only in capitals.",
+  "terms": [
+    {
+      "term": "anatomical position",
+      "spellings": ["anatomical position", "anatomic position"],
+      "explanation": "The standard pose used to name places on the body. It is standing, facing forward, with arms at the sides and palms facing forward.",
+      "source": "https://radiopaedia.org/articles/anatomical-position"
+    },
+    {
+      "term": "proximal",
+      "spellings": ["proximal", "proximally"],
+      "explanation": "Closer to the center of the body. The proximal end of an arm or leg bone is the end nearer the shoulder or hip.",
+      "source": "https://training.seer.cancer.gov/anatomy/body/terminology.html"
+    },
+    {
+      "term": "distal",
+      "spellings": ["distal", "distally"],
+      "explanation": "Farther from the center of the body. The distal end of an arm or leg bone is the end nearer the hand or foot.",
+      "source": "https://training.seer.cancer.gov/anatomy/body/terminology.html"
+    },
+    {
+      "term": "medial",
+      "spellings": ["medial", "medially"],
+      "explanation": "On the side closer to the middle of the body. On the leg, this is the inner side.",
+      "source": "https://training.seer.cancer.gov/anatomy/body/terminology.html"
+    },
+    {
+      "term": "lateral",
+      "spellings": ["lateral", "laterally"],
+      "explanation": "On the side farther from the middle of the body, like the outer side of the leg. A lateral X-ray is taken from the side.",
+      "source": "https://training.seer.cancer.gov/anatomy/body/terminology.html"
+    },
+    {
+      "term": "anterior",
+      "spellings": ["anterior", "anteriorly"],
+      "explanation": "Toward the front of the body.",
+      "source": "https://training.seer.cancer.gov/anatomy/body/terminology.html"
+    },
+    {
+      "term": "posterior",
+      "spellings": ["posterior", "posteriorly"],
+      "explanation": "Toward the back of the body.",
+      "source": "https://training.seer.cancer.gov/anatomy/body/terminology.html"
+    },
+    {
+      "term": "dorsal",
+      "spellings": ["dorsal", "dorsally"],
+      "explanation": "Toward the back of the hand or the top of the foot.",
+      "source": "https://radiopaedia.org/articles/anatomical-position"
+    },
+    {
+      "term": "volar",
+      "spellings": ["volar", "palmar"],
+      "explanation": "Toward the palm of the hand.",
+      "source": "https://radiopaedia.org/articles/anatomical-position"
+    },
+    {
+      "term": "plantar",
+      "spellings": ["plantar"],
+      "explanation": "Toward the sole of the foot.",
+      "source": "https://radiopaedia.org/articles/anatomical-position"
+    },
+    {
+      "term": "shaft",
+      "spellings": ["shaft", "shafts"],
+      "explanation": "The long middle part of a bone.",
+      "source": "https://training.seer.cancer.gov/anatomy/skeletal/classification.html"
+    },
+    {
+      "term": "metaphysis",
+      "spellings": ["metaphysis", "metaphyses", "metaphyseal"],
+      "explanation": "The wider part of a long bone near each end, between the shaft and the end.",
+      "source": "https://radiopaedia.org/articles/metaphysis"
+    },
+    {
+      "term": "head",
+      "spellings": ["head", "heads"],
+      "explanation": "In a bone, the round end that fits into a joint.",
+      "source": "https://www.msdmanuals.com/home/injuries-and-poisoning/fractures/hip-fractures"
+    },
+    {
+      "term": "neck",
+      "spellings": ["neck"],
+      "explanation": "In a bone, the narrow part just below the head.",
+      "source": "https://www.msdmanuals.com/home/injuries-and-poisoning/fractures/hip-fractures"
+    },
+    {
+      "term": "condyle",
+      "spellings": ["condyle", "condyles", "condylar"],
+      "explanation": "A rounded knob at the end of a bone, where it forms part of a joint.",
+      "source": "https://open.oregonstate.education/aandp/chapter/7-2-bone-markings/"
+    },
+    {
+      "term": "malleolus",
+      "spellings": ["malleolus", "malleoli", "malleolar"],
+      "explanation": "One of the bony bumps on the inner and outer sides of the ankle.",
+      "source": "https://www.msdmanuals.com/home/injuries-and-poisoning/fractures/ankle-fractures"
+    },
+    {
+      "term": "fracture",
+      "spellings": ["fracture", "fractures", "fractured"],
+      "explanation": "A crack or break in a bone.",
+      "source": "https://www.msdmanuals.com/home/injuries-and-poisoning/fractures/overview-of-fractures"
+    },
+    {
+      "term": "nondisplaced",
+      "spellings": ["nondisplaced", "non-displaced", "undisplaced"],
+      "explanation": "The broken pieces are still in place and lined up.",
+      "source": "https://www.msdmanuals.com/home/multimedia/table/deciphering-medical-terms-for-fractures"
+    },
+    {
+      "term": "displaced",
+      "spellings": ["displaced"],
+      "explanation": "The broken pieces have moved out of line.",
+      "source": "https://www.msdmanuals.com/home/multimedia/table/deciphering-medical-terms-for-fractures"
+    },
+    {
+      "term": "displacement",
+      "spellings": ["displacement"],
+      "explanation": "How far the broken pieces have moved out of line.",
+      "source": "https://www.msdmanuals.com/home/multimedia/table/deciphering-medical-terms-for-fractures"
+    },
+    {
+      "term": "angulated",
+      "spellings": ["angulated", "angulation"],
+      "explanation": "The broken pieces meet at an angle instead of in a straight line.",
+      "source": "https://www.msdmanuals.com/home/multimedia/table/deciphering-medical-terms-for-fractures"
+    },
+    {
+      "term": "comminuted",
+      "spellings": ["comminuted", "comminution"],
+      "explanation": "Broken into three or more pieces.",
+      "source": "https://www.msdmanuals.com/home/multimedia/table/deciphering-medical-terms-for-fractures"
+    },
+    {
+      "term": "transverse",
+      "spellings": ["transverse"],
+      "explanation": "Broken straight across the bone.",
+      "source": "https://www.msdmanuals.com/home/multimedia/table/deciphering-medical-terms-for-fractures"
+    },
+    {
+      "term": "oblique",
+      "spellings": ["oblique", "obliquely"],
+      "explanation": "At a slant. An oblique break runs at a slant across the bone, and an oblique X-ray is taken from an angle.",
+      "source": "https://www.msdmanuals.com/home/multimedia/table/deciphering-medical-terms-for-fractures"
+    },
+    {
+      "term": "spiral",
+      "spellings": ["spiral"],
+      "explanation": "A break that twists around the bone.",
+      "source": "https://www.msdmanuals.com/home/multimedia/table/deciphering-medical-terms-for-fractures"
+    },
+    {
+      "term": "impacted",
+      "spellings": ["impacted", "impaction"],
+      "explanation": "One end of the broken bone is pushed into the other.",
+      "source": "https://www.msdmanuals.com/home/multimedia/table/deciphering-medical-terms-for-fractures"
+    },
+    {
+      "term": "avulsion",
+      "spellings": ["avulsion", "avulsed"],
+      "explanation": "A piece of bone pulled off where a tendon or ligament holds on. Tendons and ligaments are tough bands of tissue joined to bone.",
+      "source": "https://www.msdmanuals.com/home/multimedia/table/deciphering-medical-terms-for-fractures"
+    },
+    {
+      "term": "intra-articular",
+      "spellings": ["intra-articular", "intraarticular"],
+      "explanation": "Inside a joint. An intra-articular fracture is a break that reaches into a joint.",
+      "source": "https://www.msdmanuals.com/home/multimedia/table/deciphering-medical-terms-for-fractures"
+    },
+    {
+      "term": "stress fracture",
+      "spellings": ["stress fracture", "stress fractures"],
+      "explanation": "A small crack in a bone caused by the same force over and over.",
+      "source": "https://www.msdmanuals.com/home/multimedia/table/deciphering-medical-terms-for-fractures"
+    },
+    {
+      "term": "hairline",
+      "spellings": ["hairline"],
+      "explanation": "Very thin, like a hair. A hairline fracture is a small, thin crack in a bone.",
+      "source": "https://www.msdmanuals.com/home/multimedia/table/deciphering-medical-terms-for-fractures"
+    },
+    {
+      "term": "occult",
+      "spellings": ["occult"],
+      "explanation": "Hidden. An occult fracture is hard or not possible to see on an X-ray, but it may show on another kind of scan.",
+      "source": "https://www.msdmanuals.com/home/multimedia/table/deciphering-medical-terms-for-fractures"
+    },
+    {
+      "term": "Colles fracture",
+      "spellings": ["Colles fracture", "Colles fractures", "Colles' fracture", "Colles's fracture"],
+      "explanation": "A break at the wrist end of the radius, the forearm bone on the thumb side. The broken end tilts toward the back of the hand.",
+      "source": "https://orthoinfo.aaos.org/en/diseases--conditions/distal-radius-fractures-broken-wrist/"
+    },
+    {
+      "term": "Smith fracture",
+      "spellings": ["Smith fracture", "Smith fractures", "Smith's fracture"],
+      "explanation": "A break at the wrist end of the radius, the forearm bone on the thumb side. The broken end tilts toward the palm.",
+      "source": "https://www.msdmanuals.com/home/injuries-and-poisoning/fractures/wrist-fractures"
+    },
+    {
+      "term": "boxer's fracture",
+      "spellings": ["boxer's fracture", "boxer's fractures", "boxer fracture", "boxers fracture"],
+      "explanation": "A break in the hand bone that leads to the little finger, near the knuckle.",
+      "source": "https://my.clevelandclinic.org/health/diseases/boxers-fracture"
+    },
+    {
+      "term": "hip fracture",
+      "spellings": ["hip fracture", "hip fractures"],
+      "explanation": "A break at the top of the thigh bone, near the hip.",
+      "source": "https://www.msdmanuals.com/home/injuries-and-poisoning/fractures/hip-fractures"
+    },
+    {
+      "term": "Jones fracture",
+      "spellings": ["Jones fracture", "Jones fractures"],
+      "explanation": "A break in the foot bone that leads to the little toe, near its end closer to the ankle.",
+      "source": "https://my.clevelandclinic.org/health/diseases/22239-jones-fracture"
+    },
+    {
+      "term": "healing",
+      "spellings": ["healing"],
+      "explanation": "Mending. The broken pieces are growing back together.",
+      "source": "https://www.msdmanuals.com/home/injuries-and-poisoning/fractures/overview-of-fractures"
+    },
+    {
+      "term": "healed",
+      "spellings": ["healed"],
+      "explanation": "Mended. The broken pieces have grown back together.",
+      "source": "https://www.msdmanuals.com/home/injuries-and-poisoning/fractures/overview-of-fractures"
+    },
+    {
+      "term": "callus",
+      "spellings": ["callus", "calluses", "callus formation"],
+      "explanation": "New bone that forms around a break to repair it.",
+      "source": "https://www.msdmanuals.com/home/injuries-and-poisoning/fractures/overview-of-fractures"
+    },
+    {
+      "term": "united",
+      "spellings": ["united", "union"],
+      "explanation": "Joined. The broken pieces have grown back together.",
+      "source": "https://www.msdmanuals.com/home/injuries-and-poisoning/fractures/overview-of-fractures"
+    },
+    {
+      "term": "remodeled",
+      "spellings": ["remodeled", "remodelled", "remodeling", "remodelling"],
+      "explanation": "Rebuilt and reshaped over time. This is the last stage of a break mending.",
+      "source": "https://www.msdmanuals.com/home/injuries-and-poisoning/fractures/overview-of-fractures"
+    },
+    {
+      "term": "nonunion",
+      "spellings": ["nonunion", "non-union"],
+      "explanation": "The broken pieces have not grown back together.",
+      "source": "https://www.msdmanuals.com/home/injuries-and-poisoning/fractures/overview-of-fractures"
+    },
+    {
+      "term": "delayed union",
+      "spellings": ["delayed union"],
+      "explanation": "The broken pieces are taking longer than usual to join.",
+      "source": "https://orthoinfo.aaos.org/en/diseases--conditions/nonunions/"
+    },
+    {
+      "term": "malunion",
+      "spellings": ["malunion", "mal-union"],
+      "explanation": "The broken pieces have grown back together, but out of line.",
+      "source": "https://www.msdmanuals.com/home/injuries-and-poisoning/fractures/overview-of-fractures"
+    },
+    {
+      "term": "alignment",
+      "spellings": ["alignment"],
+      "explanation": "How the broken pieces line up with each other.",
+      "source": "https://www.msdmanuals.com/home/multimedia/table/deciphering-medical-terms-for-fractures"
+    },
+    {
+      "term": "frontal view",
+      "spellings": ["frontal view", "frontal views", "frontal projection"],
+      "explanation": "An X-ray taken from the front or the back.",
+      "source": "https://radiopaedia.org/articles/radiographic-positioning-terminology"
+    },
+    {
+      "term": "AP",
+      "spellings": ["AP", "anteroposterior"],
+      "explanation": "An X-ray taken from front to back.",
+      "source": "https://radiopaedia.org/articles/radiographic-positioning-terminology"
+    },
+    {
+      "term": "PA",
+      "spellings": ["PA", "posteroanterior"],
+      "explanation": "An X-ray taken from back to front.",
+      "source": "https://radiopaedia.org/articles/radiographic-positioning-terminology"
+    }
+  ]
+}

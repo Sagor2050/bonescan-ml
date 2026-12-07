@@ -62,3 +62,35 @@
   outline: 2px solid var(--ink);
   background: #ffdf70;
 }
+
+/* A report added from pictures: the checked text, then the pictures (S8.1). */
+.fromPictures {
+  display: grid;
+  gap: 0.75rem;
+  padding: 0.75rem;
+}
+
+.fromPictures .pasted {
+  min-height: 0;
+}
+
+.picturesTitle {
+  margin: 0.5rem 0 0;
+  font-size: 1rem;
+}
+
+.pictures {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pictures img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+}

@@ -11,8 +11,8 @@ import {
 const LABEL_BOTTOM_CLEARANCE = 60
 
 // Settles every label once all the markers have said where theirs would like to go.
-// A marker out of view has its label out of view too, so it's left out: pulling that
-// label in would draw a line to nothing.
+// A marker out of view has its label hidden, and left out of the spacing: showing
+// that label would draw a line to nothing, and it could land under the notice.
 function LabelLayout({ labels }: { labels: Map<string, PlacedLabel> }) {
   useFrame(({ size }) => {
     const placed = [...labels.values()]
@@ -42,7 +42,11 @@ function LabelLayout({ labels }: { labels: Map<string, PlacedLabel> }) {
       tops[inView[position]] = top
     })
 
+    const shown = new Set(inView)
     placed.forEach(({ label, line, y, gap }, index) => {
+      const visibility = shown.has(index) ? '' : 'hidden'
+      label.style.visibility = visibility
+      line.style.visibility = visibility
       const height = tops[index] + boxes[index].height / 2 - y
       label.style.setProperty('--height', `${height}px`)
       line

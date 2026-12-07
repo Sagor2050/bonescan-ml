@@ -2,8 +2,10 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { Suspense } from 'react'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import catalog from '../../public/shared/bones.json'
+import terms from '../../public/shared/terms.json'
 import type { Finding } from '../findings/types.ts'
-import type { Bone } from '../viewer/bones.ts'
+import { TERMS_URL } from '../glossary/glossary.ts'
+import { BONES_URL, type Bone } from '../viewer/bones.ts'
 import FindingsList from './FindingsList.tsx'
 import { findingSummary } from './findingSummary.ts'
 import type { SavedFinding } from './reportStore.ts'
@@ -117,8 +119,11 @@ describe('FindingsList', () => {
   beforeEach(() => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(() =>
-        Promise.resolve({ ok: true, json: () => Promise.resolve(bones) }),
+      vi.fn((url: string) =>
+        Promise.resolve({
+          ok: url === BONES_URL || url === TERMS_URL,
+          json: () => Promise.resolve(url === TERMS_URL ? terms : bones),
+        }),
       ),
     )
   })
@@ -229,6 +234,57 @@ describe('FindingsList', () => {
     const region = screen.getByRole('region', { name: 'Findings' })
     expect(within(region).queryByRole('heading')).toBeNull()
     expect(within(region).getByRole('button', { name: 'Next' })).toBeDefined()
+  })
+
+  test('a chosen finding’s listed words open their explanations (S9.1)', async () => {
+    const region = await renderList([
+      saved(
+        {
+          bone: 'radius',
+          part: ['distal'],
+          type_words: ['comminuted', 'mild dorsal angulation'],
+        },
+        'a',
+      ),
+      saved({ bone: 'tibia', healing_words: ['callus formation'] }, 'b'),
+    ])
+    fireEvent.click(within(region).getByRole('button', { name: /radius/ }))
+
+    expect(
+      within(region)
+        .getAllByRole('button', { name: /: what it means$/ })
+        .map((button) => button.textContent),
+    ).toEqual(['distal', 'comminuted', 'dorsal', 'angulation', 'callus formation'])
+    // Words not on the list are shown as written.
+    expect(region.textContent).toMatch(/Report says: comminuted, mild dorsal/)
+    expect(
+      within(region).queryByRole('button', { name: /^mild/ }),
+    ).toBeNull()
+
+    fireEvent.click(
+      within(region).getByRole('button', { name: 'comminuted: what it means' }),
+    )
+    const explanation = screen.getByRole('dialog', { name: 'comminuted' })
+    expect(explanation.textContent).toContain('Broken into three or more pieces.')
+    expect(explanation.textContent).toContain('Ask your care team')
+    // Opening it leaves the chosen finding as it was.
+    expect(pressed(region)).toEqual([expect.stringMatching(/radius/)])
+    expect(region.textContent).toMatch(/1 of 2/)
+  })
+
+  test('healing words are explained, in the report’s own words', async () => {
+    const region = await renderList([
+      saved({ bone: 'tibia', healing_words: ['interval callus formation', 'healing'] }),
+    ])
+    expect(region.textContent).toMatch(
+      /Healing: “interval callus formation”, “healing”/,
+    )
+    fireEvent.click(
+      within(region).getByRole('button', { name: 'healing: what it means' }),
+    )
+    expect(
+      screen.getByRole('dialog', { name: 'healing' }).textContent,
+    ).toContain('Mending.')
   })
 
   test('says so when a report has no findings', async () => {

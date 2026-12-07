@@ -250,3 +250,67 @@ button.report[aria-pressed='true']:hover {
   margin: 0 0 1.5rem;
   color: var(--ink-soft);
 }
+
+/* By date or by bone (S7.3). */
+.orderSwitch {
+  display: flex;
+  flex: none;
+  gap: 0.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.orderSwitch button {
+  flex: 1;
+}
+
+.orderSwitch button[aria-pressed='true'] {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.byBone {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.byBone p {
+  margin: 0;
+}
+
+.boneReports h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.0625rem;
+}
+
+.boneReportList {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.boneReportList > li {
+  display: grid;
+  gap: 0.375rem;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.boneReportList ul {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.healing {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}

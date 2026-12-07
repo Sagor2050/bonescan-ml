@@ -34,27 +34,77 @@ const FRONT_BIAS = 0.15
 const FOCUS_ELEVATION = 0.15
 const BONE_FILLS_VIEW = 0.6
 
-export function focusView(
-  target: [number, number, number],
-  boneRadius: number,
-) {
-  const [x, y, z] = target
+function boneDistance(boneRadius: number) {
   const halfHeightPerDistance = Math.tan(((FIELD_OF_VIEW / 2) * Math.PI) / 180)
-  const distance = Math.min(
+  return Math.min(
     MAX_DISTANCE,
     Math.max(
       MIN_DISTANCE,
       boneRadius / (halfHeightPerDistance * BONE_FILLS_VIEW),
     ),
   )
-  const azimuth = Math.atan2(x, z + FRONT_BIAS)
-  const polar = Math.PI / 2 - FOCUS_ELEVATION
+}
+
+function lookFrom(
+  target: [number, number, number],
+  distance: number,
+  azimuth: number,
+  elevation: number,
+) {
+  const [x, y, z] = target
+  const polar = Math.PI / 2 - elevation
   const position: [number, number, number] = [
     x + distance * Math.sin(polar) * Math.sin(azimuth),
     y + distance * Math.cos(polar),
     z + distance * Math.sin(polar) * Math.cos(azimuth),
   ]
   return { position, target, distance }
+}
+
+export function focusView(
+  target: [number, number, number],
+  boneRadius: number,
+) {
+  const [x, , z] = target
+  const azimuth = Math.atan2(x, z + FRONT_BIAS)
+  return lookFrom(target, boneDistance(boneRadius), azimuth, FOCUS_ELEVATION)
+}
+
+// The views an X-ray can be taken from, as the model shows them (Requirements
+// A.7): front for AP or PA, the side for lateral, and the front turned about 45
+// degrees for oblique.
+export type ModelView = 'front' | 'side' | 'angled'
+
+/**
+ * A request to turn the model to a scan image's view (S7.2), looking at one
+ * finding's bone. `count` goes up with every request, even the same one, so
+ * looking at an image again turns the model back to it.
+ */
+export type ImageTurn = { findingId: string; view: ModelView; count: number }
+
+// The side and angled views look from the bone's outer side: the patient's left
+// for a bone on the left, where no other bone is in the way.
+export function imageViewAzimuth(view: ModelView, side: 'left' | 'right') {
+  const outward = side === 'left' ? 1 : -1
+  if (view === 'side') return (outward * Math.PI) / 2
+  if (view === 'angled') return (outward * Math.PI) / 4
+  return 0
+}
+
+// How the camera looks at a fractured bone to match a scan image's view (S7.2):
+// level, like an X-ray, and as close as when going to the fracture (S3.3).
+export function imageView(
+  target: [number, number, number],
+  boneRadius: number,
+  view: ModelView,
+  side: 'left' | 'right',
+) {
+  return lookFrom(
+    target,
+    boneDistance(boneRadius),
+    imageViewAzimuth(view, side),
+    0,
+  )
 }
 
 // The camera's angle keeps growing as it circles, so turning straight to an

@@ -23,15 +23,38 @@ REFUSAL_MESSAGES: dict[RefusalCode, str] = {
         "We couldn't find any text in this file, so it wasn't added. "
         "It may be a scanned report. You can paste the report text instead."
     ),
+    "not_image": (
+        "This file isn't a PNG or JPEG picture or a PDF we can open, so it wasn't "
+        "added. You can add pictures of your report, a PDF, or paste the text."
+    ),
+    "too_many_images": "You can add up to 10 pictures, so these weren't added.",
+    "unreadable_page": (
+        "We couldn't read the text in these pictures, so nothing was added. "
+        "You can replace them with clearer pictures or paste the report text."
+    ),
 }
+
+
+def refusal_message(error: "ReportRefused") -> str:
+    """The message to show the patient. An unreadable page is named."""
+    if error.code == "unreadable_page" and error.pages:
+        names = ", ".join(str(page) for page in error.pages)
+        noun = "page" if len(error.pages) == 1 else "pages"
+        return (
+            f"We couldn't read the text on {noun} {names}, so nothing was added. "
+            f"You can replace {'it' if len(error.pages) == 1 else 'them'} with a "
+            "clearer picture or paste the report text."
+        )
+    return REFUSAL_MESSAGES[error.code]
 
 
 class ReportRefused(Exception):
     """The report fails a file check, so nothing is read or kept."""
 
-    def __init__(self, code: RefusalCode):
+    def __init__(self, code: RefusalCode, pages: list[int] | None = None):
         super().__init__(code)
         self.code = code
+        self.pages = pages
 
 
 @dataclass(frozen=True)

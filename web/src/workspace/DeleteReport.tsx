@@ -77,8 +77,8 @@ function DeleteReport({ report }: { report: SavedReport }) {
       >
         <p className={styles.question}>Delete this report?</p>
         <p id="delete-report-details">
-          Its findings and original file will be deleted too, and it will leave
-          your timeline. You can't get it back.
+          Its findings, original file, and scan images will be deleted too, and
+          it will leave your timeline. You can't get it back.
         </p>
         {step === 'failed' && (
           <p role="alert">We couldn't delete your report. Please try again.</p>

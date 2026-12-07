@@ -77,6 +77,18 @@ export function boneBox(bone: Object3D) {
   return box
 }
 
+// The bone's own meshes, without the markers inside it, which use another
+// material.
+export function boneMeshes(bone: Object3D) {
+  const meshes: Mesh[] = []
+  bone.traverse((object) => {
+    if (object instanceof Mesh && object.material instanceof MeshStandardMaterial) {
+      meshes.push(object)
+    }
+  })
+  return meshes
+}
+
 // Shows only one bone, or every bone when given null.
 export function showOnlyBone(skeleton: Object3D, boneId: string | null) {
   for (const bone of skeleton.children) {
