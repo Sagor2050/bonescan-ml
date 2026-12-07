@@ -37,6 +37,20 @@ as $$
   select exists (select 1 from public.reports where user_id = auth.uid());
 $$;
 
+-- How many files the signed-in guest holds. A report has at most 10: one PDF,
+-- or up to 10 pictures (MAX_PICTURES in web/src/add-report/AddReportScreen.tsx).
+create function public.guest_file_count()
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select count(*)::integer from storage.objects
+  where bucket_id = 'reports'
+    and (storage.foldername(name))[1] = auth.uid()::text;
+$$;
+
 -- One report per guest (S11.1). Its findings are added under the existing
 -- "owners add findings" rule, since the guest owns the report.
 create policy "guests add one report" on public.reports
@@ -46,7 +60,8 @@ create policy "guests add one report" on public.reports
   );
 
 -- The report's original file or pictures, sent before the report itself, so
--- only until the report is saved. Never into the scan images folder (S11.1).
+-- only until the report is saved, and no more than one report needs, so a guest
+-- can't fill the project's storage. Never into the scan images folder (S11.1).
 create policy "guests add their report's files" on storage.objects
   for insert to authenticated
   with check (
@@ -55,6 +70,7 @@ create policy "guests add their report's files" on storage.objects
     and (storage.foldername(name))[2] is distinct from 'scans'
     and public.is_guest()
     and not public.guest_has_report()
+    and public.guest_file_count() < 10
   );
 
 -- A guest can't share (S11.1), and has no settings to keep. The share and
@@ -124,6 +140,8 @@ $$;
 
 revoke all on function public.is_guest() from public, anon;
 grant execute on function public.is_guest() to authenticated;
+revoke all on function public.guest_file_count() from public, anon;
+grant execute on function public.guest_file_count() to authenticated;
 revoke all on function public.guest_has_report() from public, anon;
 grant execute on function public.guest_has_report() to authenticated;
 revoke all on function public.refuse_guest_rows() from public, anon, authenticated;

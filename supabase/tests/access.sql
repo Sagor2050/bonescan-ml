@@ -273,6 +273,18 @@ insert into public.findings (report_id, bone, side, certainty, status) values
 select testkit.must_affect($$select * from public.reports$$, 1, 'guest reads own report');
 select testkit.must_affect($$select * from public.findings$$, 1, 'guest reads own finding');
 
+-- Guest E, who hasn't saved a report, can send at most 10 files: enough for one
+-- report's pictures, and no more, so a guest can't fill the project's storage.
+select testkit.act_as('7e7e7e7e-0000-0000-0000-000000000007');
+insert into storage.objects (bucket_id, name)
+  select 'reports', '7e7e7e7e-0000-0000-0000-000000000007/r/' || page || '.png'
+  from generate_series(1, 10) as page;
+select testkit.must_fail($$insert into storage.objects (bucket_id, name)
+  values ('reports', '7e7e7e7e-0000-0000-0000-000000000007/r/11.png')$$, 'guest sends an 11th file');
+reset role;
+delete from storage.objects where name like '7e7e7e7e-0000-0000-0000-000000000007/%';
+select testkit.act_as('7d7d7d7d-0000-0000-0000-000000000007');
+
 -- One report only, and nothing else.
 select testkit.must_fail($$insert into public.reports (source, raw_text, exam_date, exam_date_source)
   values ('pasted', 'x', '2026-01-01', 'report')$$, 'guest saves a second report');
