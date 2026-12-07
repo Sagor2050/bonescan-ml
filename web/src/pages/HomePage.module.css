@@ -32,14 +32,15 @@
   margin-top: 2rem;
 }
 
-button.demo {
-  margin-top: 0.75rem;
-  padding: 0.25rem 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink-faint);
+/* The quick demo, under the two main ways in, with what it keeps beside it. */
+.heroText p.demo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  max-width: none;
+  margin-top: 1rem;
   font-size: 0.9375rem;
-  font-weight: 500;
 }
 
 /* Tall enough for the whole model, and short enough to fit a 13-inch laptop. */
