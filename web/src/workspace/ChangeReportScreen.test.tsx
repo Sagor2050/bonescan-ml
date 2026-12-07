@@ -64,7 +64,13 @@ beforeEach(() => {
 test('starts with the report’s date and findings, and its words', async () => {
   await open()
   expect((dateInput() as HTMLInputElement).value).toBe('2026-09-14')
-  expect(screen.getByText('Fracture of the radius')).toBeTruthy()
+  expect(
+    screen.getByText(
+      (_content, element) =>
+        element?.tagName === 'BLOCKQUOTE' &&
+        element.textContent === 'Fracture of the radius',
+    ),
+  ).toBeTruthy()
 })
 
 test('says the original report doesn’t change', async () => {
