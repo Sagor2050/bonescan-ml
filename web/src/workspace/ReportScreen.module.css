@@ -59,7 +59,8 @@
 /* The report needs the width: it's what makes its small print readable on a
    13-inch laptop (NFR12). The findings don't, so the model gets the room. */
 .withReport,
-.withFindings {
+.withFindings,
+.modelOnly {
   display: grid;
   flex: 1;
   gap: 1rem;
@@ -74,11 +75,20 @@
   grid-template-columns: 20rem minmax(0, 1fr);
 }
 
+/* The patient hid the panel, so the model takes the whole width (S4.1). */
+.modelOnly {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .panel {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+}
+
+.panel[hidden] {
+  display: none;
 }
 
 .tabs {
