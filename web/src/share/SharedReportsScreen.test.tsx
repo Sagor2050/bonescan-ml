@@ -83,6 +83,9 @@ describe('an active link', () => {
     expect(
       screen.getByRole('region', { name: '3D skeleton' }).textContent,
     ).toContain("The patient's left side")
+    // Reports by bone link to the patient's own report screens, so a shared
+    // page lists reports by date only.
+    expect(screen.queryByRole('button', { name: 'By bone' })).toBeNull()
   })
 
   test('renders no add, change, delete, confirm, or share control', async () => {
@@ -105,6 +108,8 @@ describe('an active link', () => {
     await click('Open with the original report')
     expect(screen.getByRole('tab', { name: 'The original report' })).toBeTruthy()
     expect(document.querySelector('a[href^="/reports"]')).toBeNull()
+    // Scan images aren't part of a share, and their tab is where images are added.
+    expect(screen.queryByRole('tab', { name: /Scan images/ })).toBeNull()
 
     await click('← All shared reports')
     expect(screen.getByRole('heading', { name: 'Shared reports' })).toBeTruthy()
