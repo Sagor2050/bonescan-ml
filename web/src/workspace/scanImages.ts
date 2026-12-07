@@ -76,6 +76,19 @@ export async function loadScanImages(
   return data as ScanImage[]
 }
 
+/** Every scan image in the account, oldest first, for reports by bone (S7.3). */
+export async function loadAllScanImages(
+  client: SupabaseClient | null = supabase,
+): Promise<ScanImage[]> {
+  if (!client) return []
+  const { data, error } = await client
+    .from('scan_images')
+    .select('*')
+    .order('added_at')
+  if (error) throw new Error('Your scan images could not be loaded.')
+  return data as ScanImage[]
+}
+
 export async function downloadScanImage(
   image: ScanImage,
   client: SupabaseClient | null = supabase,

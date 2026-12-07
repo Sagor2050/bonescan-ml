@@ -34,7 +34,7 @@ understand it.
 - **The original report.** Read it as written, then confirm or correct the
   proposed fracture findings.
 - **A timeline of reports.** See reports in order and compare two reports on
-  one skeleton.
+  one skeleton, or pick a bone to see every report and scan image about it.
 
 ## What BoneScan does not do
 

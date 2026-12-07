@@ -1,5 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
-import { cameraState, markerInfo, openViewer, waitForCameraToStop } from './viewer.ts'
+import {
+  boneOnScreen,
+  cameraState,
+  markerInfo,
+  openViewer,
+  waitForCameraToStop,
+} from './viewer.ts'
 
 const reportButton = (page: Page, date: string) =>
   page.getByRole('button', { name: new RegExp(date) })
@@ -86,4 +92,50 @@ test('moving to another report keeps the angle the patient was looking from', as
     'true',
   )
   expect((await cameraState(page)).azimuth).toBeCloseTo(before.azimuth, 1)
+})
+
+// S7.3: reports by bone.
+test.describe('by bone', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.getByRole('button', { name: 'By bone', exact: true }).click()
+    await expect(
+      page.getByRole('button', { name: 'By bone', exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
+
+  const bonePanel = (page: Page, name: string) =>
+    page.getByRole('region', { name: `Reports about Your ${name}` })
+
+  test('choosing a bone lists its reports, oldest exam first', async ({ page }) => {
+    await page.getByRole('combobox', { name: 'Bone' }).selectOption('radius_left')
+    const panel = bonePanel(page, 'left radius (forearm bone, thumb side)')
+    const dates = panel.locator('strong')
+    await expect(dates).toHaveText(['Sep 14, 2026', 'Oct 12, 2026'])
+  })
+
+  test('clicking a marker chooses its bone', async ({ page }) => {
+    await waitForCameraToStop(page)
+    // Both reports' radius findings share one marker, carrying the later one.
+    const marker = await markerInfo(page, 'sample-b2-finding-1')
+    await page.mouse.click(marker.screenX, marker.screenY)
+    await expect(
+      bonePanel(page, 'left radius (forearm bone, thumb side)').locator('strong'),
+    ).toHaveCount(2)
+  })
+
+  test('clicking a bone with no reports says none were found', async ({ page }) => {
+    await waitForCameraToStop(page)
+    const femur = await boneOnScreen(page, 'femur_left')
+    await page.mouse.click(femur.x, femur.y)
+    await expect(page.getByText('No reports found for your left femur.')).toBeVisible()
+  })
+
+  test('switching to By date and back keeps the bone', async ({ page }) => {
+    await page.getByRole('combobox', { name: 'Bone' }).selectOption('radius_left')
+    await page.getByRole('button', { name: 'By date', exact: true }).click()
+    await expect(page.getByText('Oldest exam first')).toBeVisible()
+    await expect(reportButton(page, 'Oct 12, 2026')).toBeVisible()
+    await page.getByRole('button', { name: 'By bone', exact: true }).click()
+    await expect(page.getByRole('combobox', { name: 'Bone' })).toHaveValue('radius_left')
+  })
 })
