@@ -206,9 +206,15 @@ function ExposeForTests({ controls }: { controls: CameraControls | null }) {
 function SkeletonViewer({
   markers,
   imageTurn = null,
+  onBoneClick,
+  onMarkerClick,
 }: {
   markers: MarkerSpec[]
   imageTurn?: ImageTurn | null
+  // Called when the patient clicks a bone, as reports by bone do (S7.3).
+  onBoneClick?: (bone: Bone) => void
+  // Called with the finding when the patient clicks its marker.
+  onMarkerClick?: (findingId: string) => void
 }) {
   const bones = useBones()
   const { selectedFindingId, selectionCount, selectFinding } = useWorkspace()
@@ -300,8 +306,14 @@ function SkeletonViewer({
                 selectionCount={selectionCount}
                 shownAloneId={shownAloneId}
                 imageTurn={imageTurn}
-                onSelectBone={setSelectedBone}
-                onSelectFinding={selectFinding}
+                onSelectBone={(bone) => {
+                  setSelectedBone(bone)
+                  if (bone) onBoneClick?.(bone)
+                }}
+                onSelectFinding={(findingId) => {
+                  selectFinding(findingId)
+                  onMarkerClick?.(findingId)
+                }}
               />
               <CameraControls
                 ref={connectControls}

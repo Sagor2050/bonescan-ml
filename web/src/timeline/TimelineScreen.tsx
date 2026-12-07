@@ -1,8 +1,8 @@
-import { lazy, Suspense, useMemo, type ReactNode } from 'react'
+import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import Link from '../routing/Link.tsx'
 import { paths, reportPath } from '../routing/paths.ts'
 import { ChevronLeftIcon, ChevronRightIcon } from '../ui/icons.tsx'
-import { useBones } from '../viewer/bones.ts'
+import { boneLabel, useBones, type Bone } from '../viewer/bones.ts'
 import { markersFor } from '../viewer/markers.ts'
 import { formatExamDate } from '../workspace/examDate.ts'
 import FindingsList from '../workspace/FindingsList.tsx'
@@ -12,6 +12,8 @@ import { useWorkspace } from '../workspace/workspaceState.ts'
 import { comparedReports, comparisonMarkers, type Comparison } from './comparison.ts'
 import ComparisonList from './ComparisonList.tsx'
 import { reportBones } from './reportBones.ts'
+import ReportsByBone from './ReportsByBone.tsx'
+import { allReportMarkers, findingBone } from './reportsByBone.ts'
 import styles from './TimelineScreen.module.css'
 
 // The 3D code is large, so it loads only when there is a report to show.
@@ -97,6 +99,29 @@ function ReportPicker({
   )
 }
 
+type Order = 'date' | 'bone'
+
+// The patient can switch at any time between reports by exam date and reports
+// about one bone (S7.3). Pressed buttons, so the choice isn't shown by color alone.
+function OrderSwitch({
+  order,
+  onChange,
+}: {
+  order: Order
+  onChange: (order: Order) => void
+}) {
+  return (
+    <div className={styles.orderSwitch} role="group" aria-label="Show my reports">
+      <button aria-pressed={order === 'date'} onClick={() => onChange('date')}>
+        By date
+      </button>
+      <button aria-pressed={order === 'bone'} onClick={() => onChange('bone')}>
+        By bone
+      </button>
+    </div>
+  )
+}
+
 function Timeline({
   reports,
   heading,
@@ -105,6 +130,10 @@ function Timeline({
   heading: ReactNode
 }) {
   const bones = useBones()
+  const [order, setOrder] = useState<Order>('date')
+  // Kept while switching, so going to By date and back keeps the bone (S7.3).
+  const [chosenBone, setChosenBone] = useState<Bone | null>(null)
+  const byBone = order === 'bone'
   const {
     timelineReportId,
     comparison: chosenPair,
@@ -131,51 +160,74 @@ function Timeline({
   )
   const markers = useMemo(
     () =>
-      comparison
-        ? comparisonMarkers(comparison, bones)
-        : markersFor(shown.findings, bones),
-    [comparison, shown, bones],
+      byBone
+        ? allReportMarkers(reports, bones)
+        : comparison
+          ? comparisonMarkers(comparison, bones)
+          : markersFor(shown.findings, bones),
+    [byBone, reports, comparison, shown, bones],
   )
 
   return (
     <div className={styles.layout}>
       <div className={styles.panel}>
         {heading}
-        <h2 className={styles.order}>Oldest exam first</h2>
-        <ReportHistory
-          reports={reports}
-          shownId={shown.id}
-          comparison={comparison}
-        />
-        {!comparison && (
-          <div className={styles.compare}>
-            <button
-              disabled={!comparePartner}
-              onClick={() => compareReports(comparePartner.id, shown.id)}
-            >
-              Compare reports
-            </button>
-            {!comparePartner && <p>Add another report to compare.</p>}
-          </div>
+        <OrderSwitch order={order} onChange={setOrder} />
+        {byBone ? (
+          <ReportsByBone
+            reports={reports}
+            chosenBone={chosenBone}
+            onChooseBone={setChosenBone}
+          />
+        ) : (
+          <>
+            <h2 className={styles.order}>Oldest exam first</h2>
+            <ReportHistory
+              reports={reports}
+              shownId={shown.id}
+              comparison={comparison}
+            />
+            {!comparison && (
+              <div className={styles.compare}>
+                <button
+                  disabled={!comparePartner}
+                  onClick={() => compareReports(comparePartner.id, shown.id)}
+                >
+                  Compare reports
+                </button>
+                {!comparePartner && <p>Add another report to compare.</p>}
+              </div>
+            )}
+            <div className={styles.findings}>
+              {comparison ? (
+                <ComparisonList comparison={comparison} markers={markers} />
+              ) : (
+                <FindingsList findings={shown.findings} />
+              )}
+            </div>
+          </>
         )}
-        <div className={styles.findings}>
-          {comparison ? (
-            <ComparisonList comparison={comparison} markers={markers} />
-          ) : (
-            <FindingsList findings={shown.findings} />
-          )}
-        </div>
       </div>
 
       <section
         className={styles.shown}
         aria-label={
-          comparison && chosenPair
-            ? 'Comparing two reports'
-            : `Report from ${formatExamDate(shown.exam_date)}`
+          byBone
+            ? 'All your reports'
+            : comparison && chosenPair
+              ? 'Comparing two reports'
+              : `Report from ${formatExamDate(shown.exam_date)}`
         }
       >
-        {comparison && chosenPair ? (
+        {byBone ? (
+          <div className={styles.shownHeading}>
+            <h2>
+              {chosenBone
+                ? `Your ${chosenBone.side} ${boneLabel(chosenBone)}`
+                : 'All your reports'}
+            </h2>
+          </div>
+        ) : comparison && chosenPair ? (
           <div className={styles.shownHeading}>
             <h2>Comparing</h2>
             <ReportPicker
@@ -221,9 +273,21 @@ function Timeline({
           </div>
         )}
         {/* One skeleton for both reports, so they are always seen from the same
-            angle (S5.2). It stays mounted when a comparison starts or stops. */}
+            angle (S5.2). It stays mounted when a comparison starts or stops,
+            and when switching between By date and By bone (S7.3). */}
         <div className={styles.model}>
-          <SkeletonViewer markers={markers} />
+          <SkeletonViewer
+            markers={markers}
+            onBoneClick={byBone ? setChosenBone : undefined}
+            onMarkerClick={
+              byBone
+                ? (findingId) => {
+                    const bone = findingBone(reports, findingId, bones)
+                    if (bone) setChosenBone(bone)
+                  }
+                : undefined
+            }
+          />
         </div>
       </section>
     </div>
