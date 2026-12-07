@@ -14,7 +14,20 @@ import {
   useRef,
   useState,
 } from 'react'
-import { Mesh, ShaderMaterial, Sphere, Vector3, type Object3D } from 'three'
+import {
+  AlwaysStencilFunc,
+  CustomBlending,
+  DoubleSide,
+  LessEqualDepth,
+  Mesh,
+  MeshBasicMaterial,
+  NotEqualStencilFunc,
+  ReplaceStencilOp,
+  ShaderMaterial,
+  Sphere,
+  Vector3,
+  type Object3D,
+} from 'three'
 import { InfoIcon, MinusIcon, PlusIcon, ResetViewIcon } from '../ui/icons.tsx'
 import ModelCredit from '../ui/ModelCredit.tsx'
 import { useWorkspace } from '../workspace/workspaceState.ts'
@@ -62,19 +75,64 @@ function moveCameraTo(
   void controls.setLookAt(...position, ...target, true)
 }
 
-// The clicked bone's outline (#114): drawn around the bone itself, so it is seen
-// where the patient is looking, with the name below to say which bone it is.
-// It surrounds the bone rather than recoloring it, so it can't be confused with
-// a highlighted whole-bone fracture (S3.1), and the label names the bone in words
+// The clicked bone's outline (#114): a ring around the bone, so it is seen where
+// the patient is looking, with the name below to say which bone it is. It
+// surrounds the bone rather than recoloring it, so it can't be confused with a
+// highlighted whole-bone fracture (S3.1), and the label names the bone in words
 // (NFR12).
+//
+// It is drawn in two steps after the bones and before the markers. First the
+// bone's shape is marked in the stencil buffer, then the outline is drawn
+// everywhere outside that shape. So the ring is whole even where the bone
+// touches its neighbors, as a small finger bone does, and never covers the bone.
+// Bones in front of the selected bone still hide the outline, so it doesn't seem
+// to circle them instead.
 const OUTLINE_COLOR = '#0f5e66'
 const OUTLINE_PIXELS = 4
-// The outline is drawn before the bones and ignores depth, so every bone then
-// draws over it. Only the rim outside the bone is left, and it never shows on
-// the bone itself, as it would on thin bones seen from afar.
-const OUTLINE_RENDER_ORDER = -1
+const STENCIL_MARK = 1
+// After the bones (0) and before the markers (10 and 11), so neither covers a
+// marker.
+const TINT_RENDER_ORDER = 4
+const MASK_RENDER_ORDER = 5
+const OUTLINE_RENDER_ORDER = 6
+const TINT_OPACITY = 0.3
 
-function BoneOutline({ bone }: { bone: Object3D }) {
+// A see-through teal layer over the parts of the bone in view. The small hand
+// and foot bones have too few corners for an even outline, so this is what
+// makes them stand out. It is a layer of its own, so the bone's own colors are
+// untouched. A bone highlighted for a whole-bone fracture already stands out and
+// gets no tint, which would muddy its highlight (S3.1).
+const outlineTint = new MeshBasicMaterial({
+  name: 'selected-bone-tint',
+  color: OUTLINE_COLOR,
+  opacity: TINT_OPACITY,
+  // Blends without joining the see-through objects drawn last, so it stays
+  // before the markers.
+  transparent: false,
+  blending: CustomBlending,
+  depthWrite: false,
+  depthFunc: LessEqualDepth,
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1,
+})
+
+// Marks the bone's whole shape on screen, even the parts behind other bones.
+// It draws no color.
+const outlineMask = new MeshBasicMaterial({
+  colorWrite: false,
+  depthTest: false,
+  depthWrite: false,
+  side: DoubleSide,
+  stencilWrite: true,
+  stencilRef: STENCIL_MARK,
+  stencilFunc: AlwaysStencilFunc,
+  stencilZPass: ReplaceStencilOp,
+})
+
+const noRaycast = () => {}
+
+function BoneOutline({ bone, tint }: { bone: Object3D; tint: boolean }) {
   const meshes = useMemo(() => boneMeshes(bone), [bone])
   const invalidate = useThree((state) => state.invalidate)
   // drei doesn't take these as props. Its outline meshes exist by now, since
@@ -84,8 +142,11 @@ function BoneOutline({ bone }: { bone: Object3D }) {
       for (const child of mesh.children) {
         child.traverse((object) => {
           if (object instanceof Mesh && object.material instanceof ShaderMaterial) {
-            object.material.depthTest = false
             object.material.depthWrite = false
+            object.material.stencilWrite = true
+            object.material.stencilRef = STENCIL_MARK
+            object.material.stencilFunc = NotEqualStencilFunc
+            object.raycast = noRaycast
           }
         })
       }
@@ -95,13 +156,29 @@ function BoneOutline({ bone }: { bone: Object3D }) {
   return meshes.map((mesh) => (
     <Fragment key={mesh.uuid}>
       {createPortal(
-        // Without drei's `screenspace`, thickness is in pixels, so the outline
-        // stays the same width at any zoom.
-        <Outlines
-          color={OUTLINE_COLOR}
-          thickness={OUTLINE_PIXELS}
-          renderOrder={OUTLINE_RENDER_ORDER}
-        />,
+        <>
+          {tint && (
+            <mesh
+              geometry={mesh.geometry}
+              material={outlineTint}
+              renderOrder={TINT_RENDER_ORDER}
+              raycast={noRaycast}
+            />
+          )}
+          <mesh
+            geometry={mesh.geometry}
+            material={outlineMask}
+            renderOrder={MASK_RENDER_ORDER}
+            raycast={noRaycast}
+          />
+          {/* Without drei's `screenspace`, thickness is in pixels, so the
+              outline stays the same width at any zoom. */}
+          <Outlines
+            color={OUTLINE_COLOR}
+            thickness={OUTLINE_PIXELS}
+            renderOrder={OUTLINE_RENDER_ORDER}
+          />
+        </>,
         mesh,
       )}
     </Fragment>
@@ -242,7 +319,12 @@ function Skeleton({
   return (
     <>
       <primitive object={skeleton} onClick={handleClick} />
-      {selectedBone && <BoneOutline bone={selectedBone} />}
+      {selectedBone && (
+        <BoneOutline
+          bone={selectedBone}
+          tint={!wholeBoneIds.split(' ').includes(selectedBone.name)}
+        />
+      )}
       {markers.map((marker) => {
         const bone = skeleton.getObjectByName(marker.boneId)
         const shown = !shownAloneId || marker.boneId === shownAloneId
@@ -363,6 +445,8 @@ function SkeletonViewer({
           >
             <Canvas
               frameloop="demand"
+              // The selected bone's outline needs a stencil buffer (#114).
+              gl={{ stencil: true }}
               dpr={[1, 2]}
               camera={{
                 fov: FIELD_OF_VIEW,
@@ -429,16 +513,32 @@ function SkeletonViewer({
             <ResetViewIcon />
           </button>
         </div>
+
+        {/* The clicked bone's name, on the model beside its outline and in the
+            same teal, apart from the help below (#114). */}
+        <div className={styles.selection} aria-live="polite">
+          {selectedBone && (
+            <p className={styles.selected}>
+              <span className={styles.selectedTag}>Selected</span>
+              <strong>
+                Your {selectedBone.side} {boneLabel(selectedBone)}
+              </strong>
+              <button
+                className={styles.clear}
+                aria-label="Clear the selected bone"
+                onClick={() => setSelectedBone(null)}
+              >
+                Clear
+              </button>
+            </p>
+          )}
+        </div>
       </div>
 
       <div className={styles.below}>
         <div className={styles.captions}>
           <p className={styles.help}>
-            <strong aria-live="polite">
-              {selectedBone
-                ? `Your ${selectedBone.side} ${boneLabel(selectedBone)}`
-                : 'Click a bone to see its name.'}
-            </strong>{' '}
+            {!selectedBone && <strong>Click a bone to see its name.</strong>}{' '}
             Drag to turn. Scroll to zoom. Right-drag to move sideways.
           </p>
           <ModelCredit className={styles.credit} />
