@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import Link from '../routing/Link.tsx'
-import { paths } from '../routing/paths.ts'
 import { navigate } from '../routing/router.ts'
 import Steps from '../ui/Steps.tsx'
 import styles from './CheckTextScreen.module.css'
@@ -11,12 +10,13 @@ import {
   setPictureDraft,
   usePictureDraft,
 } from './draftReport.ts'
+import { accountFlow, type AddFlow } from './flow.ts'
 import { readReport } from './reader.ts'
 
 // S8.1. The text read from pictures can have mistakes, and one wrong word can
 // move a fracture to the wrong bone (OQ2). So the patient checks it, page by
 // page, beside the picture, before any findings are picked out.
-function CheckTextScreen() {
+function CheckTextScreen({ flow = accountFlow }: { flow?: AddFlow }) {
   const picture = usePictureDraft()
   const [texts, setTexts] = useState(
     () => picture?.pages.map((page) => page.text) ?? [],
@@ -31,7 +31,7 @@ function CheckTextScreen() {
         <h1>Check the text</h1>
         <p className={styles.lead}>There are no pictures to check right now.</p>
         <p>
-          <Link className="btn" href={paths.addReport}>
+          <Link className="btn" href={flow.addReport}>
             Add a report
           </Link>
         </p>
@@ -46,13 +46,21 @@ function CheckTextScreen() {
   async function findFractures() {
     setReading(true)
     setProblem(null)
-    const result = await readReport({ text: texts.join('\n\n') })
+    let client
+    try {
+      client = await flow.client()
+    } catch (error) {
+      setProblem((error as Error).message)
+      setReading(false)
+      return
+    }
+    const result = await readReport({ text: texts.join('\n\n') }, client)
     if (result.kind === 'read') {
       setDraftReport(
         draftFromReader(result.response, { pictures: current.pictures }),
       )
       setPictureDraft(null)
-      navigate(paths.verifyFindings)
+      navigate(flow.verifyFindings)
       return
     }
     setProblem(
@@ -136,7 +144,7 @@ function CheckTextScreen() {
           until you confirm the findings.
         </p>
         <div className={styles.buttons}>
-          <Link className="btn" href={paths.addReport}>
+          <Link className="btn" href={flow.addReport}>
             Back
           </Link>
           <button

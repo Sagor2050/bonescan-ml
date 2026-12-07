@@ -6,7 +6,11 @@ create schema auth;
 create schema storage;
 create schema extensions;
 grant usage on schema auth, storage, public to anon, authenticated;
-create table auth.users (id uuid primary key, email_confirmed_at timestamptz);
+create table auth.users (
+  id uuid primary key, email_confirmed_at timestamptz,
+  is_anonymous boolean not null default false,
+  created_at timestamptz not null default now()
+);
 create function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('test.uid', true), '')::uuid $$;
 create function auth.jwt() returns jsonb language sql stable as

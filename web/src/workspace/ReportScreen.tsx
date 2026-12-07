@@ -30,7 +30,8 @@ const SkeletonViewer = lazy(() => import('../viewer/SkeletonViewer.tsx'))
 type Tab = 'report' | 'findings' | 'scans'
 const TABS: Tab[] = ['report', 'findings', 'scans']
 // Someone a report was shared with sees no scan images: they aren't part of a
-// share, and the tab is where images are added (S10.3).
+// share, and the tab is where images are added (S10.3). The quick demo can't
+// attach them either (S11.1).
 const READ_ONLY_TABS: Tab[] = ['report', 'findings']
 const PANEL_ID = 'beside-the-skeleton'
 
@@ -53,15 +54,17 @@ export function ReportWorkspace({
   chosenTab,
   setTab,
   panelShown = true,
+  demo = false,
 }: {
   report: SavedReport
   chosenTab?: Tab | null
   setTab?: (tab: Tab) => void
   panelShown?: boolean
+  demo?: boolean
 }) {
   const readOnly = useReadOnly()
   const wording = useWording()
-  const tabs = readOnly ? READ_ONLY_TABS : TABS
+  const tabs = readOnly || demo ? READ_ONLY_TABS : TABS
   const [ownTab, setOwnTab] = useState<Tab | null>(null)
   const chooseTab = setTab ?? setOwnTab
   const tab = (setTab ? chosenTab : ownTab) ?? firstTab(report.findings)
@@ -162,7 +165,7 @@ export function ReportWorkspace({
         >
           <FindingsList findings={report.findings} showHeading={false} />
         </div>
-        {!readOnly && (
+        {!readOnly && !demo && (
           <div
             id="panel-scans"
             className={styles.tabPanel}
@@ -186,11 +189,19 @@ export function ReportWorkspace({
 
 // The original report, the model, and the findings for one report (Plan A.5).
 // Keyed by the report, so the chosen tab and a hidden panel start fresh for each.
-function ReportScreen({ reportId }: { reportId: string }) {
-  return <OneReport key={reportId} reportId={reportId} />
+// In the quick demo (S11.1), the report is only in memory, so there's nothing
+// to go back to, change, or delete: the demo's own bar ends it.
+function ReportScreen({
+  reportId,
+  demo = false,
+}: {
+  reportId: string
+  demo?: boolean
+}) {
+  return <OneReport key={reportId} reportId={reportId} demo={demo} />
 }
 
-function OneReport({ reportId }: { reportId: string }) {
+function OneReport({ reportId, demo }: { reportId: string; demo: boolean }) {
   const report = useReport(reportId)
   const [chosenTab, setTab] = useState<Tab | null>(null)
   const [panelShown, setPanelShown] = useState(true)
@@ -205,9 +216,11 @@ function OneReport({ reportId }: { reportId: string }) {
     <main className={styles.screen}>
       <div className={styles.heading}>
         <div className={styles.title}>
-          <Link className={styles.back} href={paths.reports}>
-            ← My reports
-          </Link>
+          {!demo && (
+            <Link className={styles.back} href={paths.reports}>
+              ← My reports
+            </Link>
+          )}
           <div className={styles.titleLine}>
             <h1>Your report and skeleton</h1>
             {report.status === 'ready' && (
@@ -228,13 +241,17 @@ function OneReport({ reportId }: { reportId: string }) {
             >
               {panelShown ? 'Show the skeleton only' : 'Show the report again'}
             </button>
-            <Link
-              className="btn btn-quiet"
-              href={changeReportPath(reportId)}
-            >
-              Change the date or findings
-            </Link>
-            <DeleteReport report={report.report} />
+            {!demo && (
+              <>
+                <Link
+                  className="btn btn-quiet"
+                  href={changeReportPath(reportId)}
+                >
+                  Change the date or findings
+                </Link>
+                <DeleteReport report={report.report} />
+              </>
+            )}
           </div>
         )}
       </div>
@@ -258,6 +275,7 @@ function OneReport({ reportId }: { reportId: string }) {
             chosenTab={chosenTab}
             setTab={setTab}
             panelShown={panelShown}
+            demo={demo}
           />
         </Suspense>
       )}

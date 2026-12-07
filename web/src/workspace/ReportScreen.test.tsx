@@ -127,3 +127,25 @@ test('keeps the report in the page while hidden, so its place isn’t lost', asy
   })
   expect(pane.textContent).toContain('Fracture of the distal radius.')
 })
+
+test('the quick demo has nothing to go back to, change, delete, or attach', async () => {
+  await act(async () => {
+    render(
+      <WorkspaceController>
+        <ReportScreen reportId="report-1" demo />
+      </WorkspaceController>,
+    )
+  })
+  await screen.findByRole('region', { name: '3D skeleton' })
+  expect(screen.queryByRole('link', { name: /My reports/ })).toBeNull()
+  expect(
+    screen.queryByRole('link', { name: 'Change the date or findings' }),
+  ).toBeNull()
+  expect(screen.queryByRole('button', { name: /Delete/ })).toBeNull()
+  expect(screen.queryByRole('tab', { name: /Scan images/ })).toBeNull()
+  expect(screen.getAllByRole('tab').map((tab) => tab.id)).toEqual([
+    'tab-report',
+    'tab-findings',
+  ])
+  expect(hideButton()).toBeTruthy()
+})

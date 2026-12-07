@@ -8,6 +8,22 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 export const supabase: SupabaseClient | null =
   url && anonKey ? createClient(url, anonKey) : null
 
+/**
+ * A separate client for the quick demo (S11.1). Its anonymous sign-in is kept
+ * only in this tab's memory, never in the browser's storage, so it's gone when
+ * the tab closes, and it never mixes with an account's sign-in.
+ */
+export function createDemoClient(): SupabaseClient | null {
+  if (!url || !anonKey) return null
+  return createClient(url, anonKey, {
+    auth: {
+      persistSession: false,
+      detectSessionInUrl: false,
+      storageKey: 'bonescan-demo',
+    },
+  })
+}
+
 export const REPORTS_BUCKET = 'reports'
 
 /** Where a report's original PDF is kept (Plan B.1). */

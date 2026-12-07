@@ -12,6 +12,10 @@ export const paths = {
   changeReport: '/reports/:reportId/change',
   reports: '/reports', // A.6
   account: '/account',
+  demo: '/demo', // S11.1: the quick demo, with no account
+  demoCheckText: '/demo/check-text',
+  demoVerifyFindings: '/demo/verify-findings',
+  demoReport: '/demo/report',
   shareReports: '/share', // S10.1
   sharedLinks: '/account/shared-links', // S10.1
   shared: '/s/:token', // S10.3

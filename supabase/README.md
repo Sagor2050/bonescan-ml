@@ -9,7 +9,9 @@ are in [`migrations/`](migrations/). Run these steps once per Supabase project.
 2. In **SQL Editor**, run each file in `migrations/`, in order.
 3. Under **Authentication > Sign In / Providers > Email**, keep email and password
    on, and turn on **Confirm email**. Turn off every other provider, because the
-   app asks for nothing but an email address and password (NFR8).
+   app asks for nothing but an email address and password (NFR8). On the same
+   page, turn on **Allow anonymous sign-ins** for the quick demo (S11.1). A
+   guest gives nothing at all, and can't save anything (see below).
 4. Under **Authentication > Emails > SMTP Settings**, add a free SMTP sender such
    as Resend. Supabase's built-in email only reaches our team, so sign-up fails
    for everyone else without this.
@@ -106,5 +108,10 @@ These still need a person, because they need an inbox:
   can't be rebuilt. Patients only read `share_links`; making, changing, and
   turning off a link go through the functions in `0006_share_links.sql`, which
   check the patient owns the link and every report on it (S10.1).
+- The quick demo (S11.1) signs a guest in anonymously, only so the reader will
+  read their report. Every rule that adds a report or a file needs a confirmed
+  email, so a guest saves nothing. The guest's empty sign-in is removed when the
+  demo ends, and `clear_old_guest_sessions` in `0007_guest_demo.sql` removes any
+  left after a day.
 - Every new table turns on row-level security and gets a test in `tests/`
   (`access.sql`, or `sharing.sql` for share links).

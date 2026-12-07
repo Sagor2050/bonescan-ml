@@ -1,0 +1,44 @@
+/* The quick demo's bar, under the top bar on every demo screen (S11.1). It
+   says in words, not by color alone, that nothing is saved (NFR12). */
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  padding: 0.625rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--brand-tint);
+}
+
+.bar p {
+  margin: 0;
+  max-width: 52rem;
+  font-size: 0.9375rem;
+}
+
+.barActions {
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
+}
+
+.screen {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 2rem 1.5rem 3rem;
+}
+
+.screen h1 {
+  margin: 0 0 0.75rem;
+  font-size: 1.5rem;
+}
+
+.screenActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}

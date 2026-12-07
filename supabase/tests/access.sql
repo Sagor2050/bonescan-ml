@@ -250,4 +250,52 @@ select testkit.act_as('aaaaaaaa-0000-0000-0000-00000000000a');
 select testkit.must_affect($$select * from public.reports$$, 0, 'new account starts empty');
 reset role;
 
+-- The quick demo (S11.1). A guest is signed in anonymously and can't save
+-- anything, and only the guest's empty sign-in is ever removed.
+insert into auth.users (id, email_confirmed_at, is_anonymous, created_at) values
+  ('dddddddd-0000-0000-0000-000000000004', null, true, now()),
+  ('eeeeeeee-0000-0000-0000-000000000005', null, true, now() - interval '2 days');
+select testkit.act_as('dddddddd-0000-0000-0000-000000000004');
+select set_config('test.jwt',
+  json_build_object('iat', extract(epoch from now())::bigint, 'is_anonymous', true)::text,
+  false);
+select testkit.must_fail($$insert into public.reports (source, raw_text, exam_date, exam_date_source)
+  values ('pasted', 'x', '2026-01-01', 'report')$$, 'guest saves a report');
+select testkit.must_fail($$insert into storage.objects (bucket_id, name)
+  values ('reports', 'dddddddd-0000-0000-0000-000000000004/x.pdf')$$, 'guest saves a file');
+select testkit.must_affect($$select * from public.reports$$, 0, 'guest sees no reports');
+select public.clear_old_guest_sessions();
+reset role;
+select testkit.must_affect($$select * from auth.users where id = 'eeeeeeee-0000-0000-0000-000000000005'$$, 0, 'a guest from two days ago is gone');
+select testkit.must_affect($$select * from auth.users where id = 'dddddddd-0000-0000-0000-000000000004'$$, 1, 'today''s guest stays');
+select testkit.must_affect($$select * from auth.users where id = 'bbbbbbbb-0000-0000-0000-000000000002'$$, 1, 'an account is never cleared as a guest');
+
+-- A real account can't end itself the guest's way.
+select testkit.act_as('bbbbbbbb-0000-0000-0000-000000000002');
+do $$
+begin
+  perform public.end_guest_session();
+  raise exception 'NOT REFUSED: an account ends itself as a guest' using errcode = 'P0001';
+exception when raise_exception then
+  if sqlerrm like 'NOT REFUSED%' then raise; end if;
+  raise notice 'refused: an account ends itself as a guest';
+end $$;
+reset role;
+select testkit.must_affect($$select * from auth.users where id = 'bbbbbbbb-0000-0000-0000-000000000002'$$, 1, 'the account is still there');
+
+-- Only a signed-in user can call these.
+set role anon;
+select testkit.must_fail($$select public.end_guest_session()$$, 'anon ends a demo');
+select testkit.must_fail($$select public.clear_old_guest_sessions()$$, 'anon clears demos');
+reset role;
+
+-- The guest ends the demo, and their sign-in is gone.
+select testkit.act_as('dddddddd-0000-0000-0000-000000000004');
+select set_config('test.jwt',
+  json_build_object('iat', extract(epoch from now())::bigint, 'is_anonymous', true)::text,
+  false);
+select public.end_guest_session();
+reset role;
+select testkit.must_affect($$select * from auth.users where id = 'dddddddd-0000-0000-0000-000000000004'$$, 0, 'the guest''s sign-in is gone');
+
 \echo ALL ACCESS CHECKS PASSED

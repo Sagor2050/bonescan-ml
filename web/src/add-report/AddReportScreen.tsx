@@ -1,6 +1,5 @@
-import { useState, type SubmitEvent } from 'react'
+import { useState, type ReactNode, type SubmitEvent } from 'react'
 import type { Refusal } from '../findings/types.ts'
-import { paths } from '../routing/paths.ts'
 import { navigate } from '../routing/router.ts'
 import { UploadIcon } from '../ui/icons.tsx'
 import Steps from '../ui/Steps.tsx'
@@ -10,6 +9,7 @@ import {
   setDraftReport,
   setPictureDraft,
 } from './draftReport.ts'
+import { accountFlow, type AddFlow } from './flow.ts'
 import { readPictures, readReport } from './reader.ts'
 
 type Mode = 'pdf' | 'pictures' | 'text'
@@ -112,8 +112,16 @@ function PictureList({
 }
 
 // Plan A.3. The reader checks the file and proposes findings. Nothing is saved
-// here, because the patient hasn't confirmed anything yet (Plan B.3).
-function AddReportScreen() {
+// here, because the patient hasn't confirmed anything yet (Plan B.3). The quick
+// demo (S11.1) uses this screen too, with its own flow.
+function AddReportScreen({
+  flow = accountFlow,
+  notice,
+}: {
+  flow?: AddFlow
+  /** Shown above the form, as the demo's word that nothing is saved. */
+  notice?: ReactNode
+}) {
   const [mode, setMode] = useState<Mode>('pdf')
   const [file, setFile] = useState<File | null>(null)
   const [pictures, setPictures] = useState<File[]>([])
@@ -168,6 +176,18 @@ function AddReportScreen() {
     changePictures(pictures.filter((_, i) => i !== index))
   }
 
+  // The client whose sign-in the reader checks, or false when there's none to
+  // be had, as when the demo isn't available. Then it says why and stops.
+  async function clientOrProblem() {
+    try {
+      return await flow.client()
+    } catch (error) {
+      setProblem((error as Error).message)
+      setReading(false)
+      return false
+    }
+  }
+
   // Read the text in pictures, or in a PDF that turned out to be a scan, and
   // send the patient to check it. Returns the refusal, if any.
   async function readFromPictures(
@@ -175,14 +195,16 @@ function AddReportScreen() {
     fromScannedPdf: boolean,
   ): Promise<Refusal | string | null> {
     setReading('pictures')
-    const result = await readPictures(files)
+    const client = await clientOrProblem()
+    if (client === false) return null
+    const result = await readPictures(files, client)
     if (result.kind === 'read') {
       setPictureDraft({
         pictures: files,
         pages: result.response.pages,
         fromScannedPdf,
       })
-      navigate(paths.checkText)
+      navigate(flow.checkText)
       return null
     }
     return result.kind === 'refused' ? result.refusal : result.message
@@ -213,8 +235,11 @@ function AddReportScreen() {
     }
 
     setReading('report')
+    const client = await clientOrProblem()
+    if (client === false) return
     const result = await readReport(
       mode === 'pdf' && file ? { file } : { text },
+      client,
     )
     if (result.kind === 'read') {
       setDraftReport(
@@ -223,7 +248,7 @@ function AddReportScreen() {
           mode === 'pdf' && file ? { file } : { pasted: true },
         ),
       )
-      navigate(paths.verifyFindings)
+      navigate(flow.verifyFindings)
       return
     }
     // A PDF with no text in it is usually a scan, so read the text in its pages
@@ -249,10 +274,8 @@ function AddReportScreen() {
     <main className={styles.screen}>
       <Steps current={1} />
       <h1>Add a report</h1>
-      <p className={styles.lead}>
-        Add your imaging report as a PDF or as pictures, or paste its text.
-        You'll check what we find before anything is saved.
-      </p>
+      {notice}
+      <p className={styles.lead}>{flow.addLead}</p>
 
       <form className={styles.card} onSubmit={handleSubmit}>
         <fieldset className={styles.modes}>
