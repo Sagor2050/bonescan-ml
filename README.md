@@ -117,6 +117,10 @@ and without `--mode live` the web app has no accounts.
   file, whoever runs the Supabase project runs it in the SQL Editor. Until
   then, saving can fail with "Your report could not be saved."
 - **Windows:** use Git Bash, and `.venv/Scripts/` instead of `.venv/bin/`.
+- **How it's deployed:** Vercel builds `web/` from `main`. Render builds the
+  reader from the `Dockerfile` at the top of the repository, which adds
+  Tesseract and the bone catalog. To try that image locally:
+  `docker build -t bonescan-reader . && docker run --rm -p 8000:10000 --env-file reader/.env bonescan-reader`.
 - **Tests and lint:** see [AGENTS.md](AGENTS.md#tech-stack-and-commands).
 - **Something wrong?** See
   [If something goes wrong](docs/teammate-setup.md#if-something-goes-wrong).
