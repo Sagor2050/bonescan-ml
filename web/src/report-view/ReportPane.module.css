@@ -9,9 +9,87 @@
 .page {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  overflow: auto;
   border-radius: var(--radius);
   background: var(--surface-sunken);
+}
+
+/* A PDF sits on dark gray with the size buttons in a darker bar along the
+   top, as in most PDF readers (#115). */
+.pdfViewer {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #3b3f43;
+}
+
+.pdfPages {
+  border-radius: 0;
+  background: #525659;
+  color: #f1f3f4;
+}
+
+.pdfPages:focus-visible {
+  outline-color: #ffffff;
+  outline-offset: -3px;
+}
+
+/* Changes how big the pages are drawn. */
+.zoom {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.3125rem 0.5rem;
+  background: #323639;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 35%);
+}
+
+.zoom button {
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  border: 0;
+  background: transparent;
+  color: #f1f3f4;
+  font-size: 0.875rem;
+}
+
+.zoom button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 14%);
+}
+
+.zoom button:focus-visible {
+  outline-color: #ffffff;
+  outline-offset: 0;
+}
+
+.zoom button:disabled {
+  background: transparent;
+  color: rgb(241 243 244 / 45%);
+}
+
+.zoom button:has(svg) {
+  width: 2rem;
+  padding: 0;
+}
+
+/* Fit to pane, set apart from the steps by a line. */
+.zoom button:last-child {
+  margin-left: 0.25rem;
+  border-left: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 0 var(--radius-control) var(--radius-control) 0;
+}
+
+.zoomLevel {
+  min-width: 3.25rem;
+  color: #f1f3f4;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }
 
 .pasted {

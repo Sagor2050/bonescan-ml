@@ -171,7 +171,12 @@ test.describe('a report with several kinds of finding', () => {
   })
 
   test('clicking a marker or its label selects its finding', async ({ page }) => {
-    const label = model(page).getByRole('button', { name: /femur/ })
+    // Going to the tibia can take the femur out of view, which hides its card
+    // (#113), so look for hidden cards too.
+    const label = model(page).getByRole('button', {
+      name: /femur/,
+      includeHidden: true,
+    })
     await expect(label).toHaveAttribute('aria-pressed', 'false')
     await label.click()
     await expect(label).toHaveAttribute('aria-pressed', 'true')
