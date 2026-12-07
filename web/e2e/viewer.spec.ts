@@ -209,6 +209,33 @@ function outlinedBones(page: Page) {
   })
 }
 
+// The bones with the selected-bone tint on them.
+function tintedBones(page: Page) {
+  return page.evaluate(() => {
+    const hook = (globalThis as unknown as {
+      __bonescanViewer?: {
+        scene: {
+          traverse: (visit: (object: {
+            name: string
+            parent: unknown
+            material?: { name?: string }
+          }) => void) => void
+        }
+      }
+    }).__bonescanViewer
+    const names = new Set<string>()
+    hook?.scene.traverse((object) => {
+      if (object.material?.name !== 'selected-bone-tint') return
+      let bone = object.parent as { name: string; parent: unknown } | null
+      while (bone && !/_(left|right)$/.test(bone.name)) {
+        bone = bone.parent as { name: string; parent: unknown } | null
+      }
+      if (bone) names.add(bone.name)
+    })
+    return [...names]
+  })
+}
+
 async function wheelInCorner(page: Page, times: number) {
   const box = await page.locator('[aria-label="3D skeleton"] canvas').boundingBox()
   if (!box) throw new Error('No canvas')
@@ -232,6 +259,8 @@ test('the clicked bone is outlined, and the outline follows the label', async ({
   await page.mouse.click(femur.x, femur.y)
   await expect(page.getByText(/^Your left femur/)).toBeVisible()
   await expect.poll(() => outlinedBones(page)).toEqual(['femur_left'])
+  // Tinted too, which is what makes small bones stand out.
+  expect(await tintedBones(page)).toEqual(['femur_left'])
 
   await waitForCameraToStop(page)
   const humerus = await boneOnScreen(page, 'humerus_right')
@@ -277,4 +306,37 @@ test('with nothing chosen, zooming still goes toward the pointer', async ({
   const after = await boneOnScreen(page, 'femur_left')
   // Zooming toward the top left corner pushes the femur down and to the right.
   expect(after.ndcX).toBeGreaterThan(before.ndcX + 0.1)
+})
+
+test('a bone highlighted for a whole-bone fracture is outlined but not tinted', async ({
+  page,
+}) => {
+  // The left humerus finding names no part, so the whole bone is highlighted.
+  await openViewer(page, '/reports/sample-mixed')
+  await waitForCameraToStop(page)
+  const humerus = await boneOnScreen(page, 'humerus_left')
+  // Above the marker, which sits in the middle of the bone.
+  await page.mouse.click(humerus.x, humerus.y - 20)
+  await expect(page.getByText(/^Your left humerus/)).toBeVisible()
+  await expect.poll(() => outlinedBones(page)).toEqual(['humerus_left'])
+  expect(await tintedBones(page)).toEqual([])
+})
+
+test('the chosen bone’s name shows on the model, and Clear clears it', async ({
+  page,
+}) => {
+  await openViewer(page)
+  await waitForCameraToStop(page)
+  const femur = await boneOnScreen(page, 'femur_left')
+  await page.mouse.click(femur.x, femur.y)
+  const chip = page
+    .getByRole('region', { name: '3D skeleton' })
+    .getByText('Selected', { exact: true })
+  await expect(chip).toBeVisible()
+  await expect(page.getByText('Your left femur (thigh bone)')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Clear the selected bone' }).click()
+  await expect(chip).toBeHidden()
+  await expect(page.getByText('Click a bone to see its name.')).toBeVisible()
+  await expect.poll(() => outlinedBones(page)).toEqual([])
 })
