@@ -8,9 +8,10 @@ import {
 } from 'three'
 import { describe, expect, test } from 'vitest'
 import { boneLabel } from './bones.ts'
-import { nearestAzimuth, VIEWS } from './cameraViews.ts'
+import { imageView, imageViewAzimuth, nearestAzimuth, VIEWS } from './cameraViews.ts'
 import {
   boneIdOf,
+  boneMeshes,
   highlightBone,
   markerPosition,
   prepareSkeleton,
@@ -176,8 +177,54 @@ describe('nearestAzimuth', () => {
   })
 })
 
+// S7.2 and Requirements A.7. A camera at +X sees the patient's own left.
+describe('imageViewAzimuth', () => {
+  test('a front view (AP or PA) looks from the front for either side', () => {
+    expect(imageViewAzimuth('front', 'left')).toBe(0)
+    expect(imageViewAzimuth('front', 'right')).toBe(0)
+  })
+
+  test('a side view (lateral) looks from the bone’s own outer side', () => {
+    expect(Math.sin(imageViewAzimuth('side', 'left'))).toBeCloseTo(1)
+    expect(Math.sin(imageViewAzimuth('side', 'right'))).toBeCloseTo(-1)
+  })
+
+  test('an angled view (oblique) is the front turned 45 degrees outward', () => {
+    expect(imageViewAzimuth('angled', 'left')).toBeCloseTo(Math.PI / 4)
+    expect(imageViewAzimuth('angled', 'right')).toBeCloseTo(-Math.PI / 4)
+  })
+})
+
+describe('imageView', () => {
+  test('looks level at the bone, like an X-ray, from the view’s side', () => {
+    const target: [number, number, number] = [0.3, 0.8, 0.05]
+    const { position, distance } = imageView(target, 0.1, 'side', 'left')
+    expect(position[1]).toBeCloseTo(target[1])
+    expect(position[0] - target[0]).toBeCloseTo(distance)
+    expect(position[2]).toBeCloseTo(target[2])
+  })
+
+  test('a front view puts the camera in front of the bone', () => {
+    const { position, distance } = imageView([-0.3, 0.8, 0], 0.1, 'front', 'right')
+    expect(position).toEqual([
+      expect.closeTo(-0.3),
+      expect.closeTo(0.8),
+      expect.closeTo(distance),
+    ])
+  })
+})
+
 test('boneLabel gives the medical and the everyday name', () => {
   expect(
     boneLabel({ medical: 'radius', everyday: 'forearm bone, thumb side' }),
   ).toBe('radius (forearm bone, thumb side)')
+})
+
+test('boneMeshes gives the bone’s own meshes, not its markers (#114)', () => {
+  const bone = new Group()
+  const surface = new Mesh(undefined, new MeshStandardMaterial())
+  const marker = new Mesh(undefined, new MeshBasicMaterial())
+  bone.add(surface)
+  surface.add(marker)
+  expect(boneMeshes(bone)).toEqual([surface])
 })

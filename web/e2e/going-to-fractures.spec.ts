@@ -30,6 +30,21 @@ test.describe('a report with several findings', () => {
     await expect(findings(page)).toContainText('Ask your care team')
   })
 
+  test('with a fracture chosen, zooming keeps it centered (#114)', async ({
+    page,
+  }) => {
+    await findings(page).getByRole('button', { name: /tibia/ }).click()
+    await expectCentered(page, 'sample-mixed-finding-2')
+    const box = await model(page).locator('canvas').boundingBox()
+    await page.mouse.move(box!.x + 60, box!.y + 80)
+    for (let i = 0; i < 3; i++) {
+      await page.mouse.wheel(0, -150)
+      await page.waitForTimeout(60)
+    }
+    await page.waitForTimeout(300)
+    await expectCentered(page, 'sample-mixed-finding-2')
+  })
+
   test('choosing a finding centers its fracture and zooms in', async ({
     page,
   }) => {

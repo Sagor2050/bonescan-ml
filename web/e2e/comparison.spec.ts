@@ -234,9 +234,11 @@ test.describe('three reports', () => {
     })
 
     test('a chosen label comes in front of the others', async ({ page }) => {
+      // Going to the radius can take the humerus out of view, which hides its
+      // card (#113), so look for hidden cards too.
       const stacking = (name: RegExp) =>
         model(page)
-          .getByRole('button', { name })
+          .getByRole('button', { name, includeHidden: true })
           .evaluate((label) => {
             let element = label.parentElement
             while (element && !element.style.zIndex) {

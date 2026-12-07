@@ -14,7 +14,15 @@ Box = Annotated[list[float], Field(min_length=4, max_length=4)]
 Side = Literal["left", "right", ""]
 Certainty = Literal["certain", "uncertain"]
 Status = Literal["placed", "outside_coverage", "side_not_stated", "bone_not_stated"]
-RefusalCode = Literal["not_pdf", "too_large", "too_many_pages", "no_text"]
+RefusalCode = Literal[
+    "not_pdf",
+    "too_large",
+    "too_many_pages",
+    "no_text",
+    "not_image",
+    "too_many_images",
+    "unreadable_page",
+]
 
 
 class _Strict(BaseModel):
@@ -59,6 +67,19 @@ class ReadResponse(_Strict):
 class Refusal(_Strict):
     refusal: RefusalCode
     message: str
+    # Only for unreadable_page: the pages, counted from 1, that couldn't be read.
+    pages: list[Annotated[int, Field(ge=1)]] | None = None
+
+
+class OcrPage(_Strict):
+    """The text read from one picture or scanned page (S8.1)."""
+
+    page: Annotated[int, Field(ge=1)]
+    text: str
+
+
+class OcrResponse(_Strict):
+    pages: list[OcrPage]
 
 
 def is_iso_date(value: str) -> bool:

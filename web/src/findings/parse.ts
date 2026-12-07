@@ -1,6 +1,7 @@
 import type {
   Box,
   Finding,
+  OcrResponse,
   ReadResponse,
   Refusal,
   Wording,
@@ -14,7 +15,15 @@ const STATUSES = [
   'side_not_stated',
   'bone_not_stated',
 ]
-const REFUSALS = ['not_pdf', 'too_large', 'too_many_pages', 'no_text']
+const REFUSALS = [
+  'not_pdf',
+  'too_large',
+  'too_many_pages',
+  'no_text',
+  'not_image',
+  'too_many_images',
+  'unreadable_page',
+]
 
 export const FINDING_FIELDS = [
   'bone',
@@ -99,10 +108,33 @@ export function parseReadResponse(value: unknown): ReadResponse {
   return value as unknown as ReadResponse
 }
 
+/** Check what POST /ocr returned: one entry per page, in page order. */
+export function parseOcrResponse(value: unknown): OcrResponse {
+  if (
+    !isObject(value) ||
+    !hasOnly(value, ['pages']) ||
+    !Array.isArray(value.pages) ||
+    value.pages.length === 0 ||
+    !value.pages.every(
+      (page, index) =>
+        isObject(page) &&
+        hasOnly(page, ['page', 'text']) &&
+        page.page === index + 1 &&
+        typeof page.text === 'string',
+    )
+  ) {
+    throw new Error('The reader sent a response in the wrong format.')
+  }
+  return value as unknown as OcrResponse
+}
+
 export function isRefusal(value: unknown): value is Refusal {
   return (
     isObject(value) &&
     REFUSALS.includes(value.refusal as string) &&
-    typeof value.message === 'string'
+    typeof value.message === 'string' &&
+    (value.pages === undefined ||
+      (Array.isArray(value.pages) &&
+        value.pages.every((page) => Number.isInteger(page) && page >= 1)))
   )
 }

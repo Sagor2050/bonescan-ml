@@ -10,30 +10,29 @@ import ReportPane from '../report-view/ReportPane.tsx'
 import Link from '../routing/Link.tsx'
 import { changeReportPath, paths } from '../routing/paths.ts'
 import { useBones } from '../viewer/bones.ts'
+import type { ImageTurn, ModelView } from '../viewer/cameraViews.ts'
 import { markersFor } from '../viewer/markers.ts'
 import DeleteReport from './DeleteReport.tsx'
 import { formatExamDate } from './examDate.ts'
 import FindingsList from './FindingsList.tsx'
-import { useWording } from './readOnly.ts'
+import { imageTurnMarker, type TurnedTo } from './imageViews.ts'
+import { useReadOnly, useWording } from './readOnly.ts'
 import styles from './ReportScreen.module.css'
 import type { SavedFinding, SavedReport } from './reportStore.ts'
+import ScanImages from './ScanImages.tsx'
+import { useScanImages } from './useScanImages.ts'
 import { useReport } from './useReport.ts'
+import { useWorkspace } from './workspaceState.ts'
 
 // The 3D code is large, so only this screen loads it.
 const SkeletonViewer = lazy(() => import('../viewer/SkeletonViewer.tsx'))
 
-function ReportModel({ findings }: { findings: SavedFinding[] }) {
-  const bones = useBones()
-  const wording = useWording()
-  const markers = useMemo(
-    () => markersFor(findings, bones, wording),
-    [findings, bones, wording],
-  )
-  return <SkeletonViewer markers={markers} />
-}
-
-type Tab = 'report' | 'findings'
-const TABS: Tab[] = ['report', 'findings']
+type Tab = 'report' | 'findings' | 'scans'
+const TABS: Tab[] = ['report', 'findings', 'scans']
+// Someone a report was shared with sees no scan images: they aren't part of a
+// share, and the tab is where images are added (S10.3).
+const READ_ONLY_TABS: Tab[] = ['report', 'findings']
+const PANEL_ID = 'beside-the-skeleton'
 
 // The report starts beside the model (S4.1). If the skeleton can't show everything
 // the report found, the findings come first, so the reason isn't hidden (S2.4).
@@ -44,36 +43,87 @@ function firstTab(findings: SavedFinding[]): Tab {
   return allPlaced ? 'report' : 'findings'
 }
 
-// The panel beside the model holds the report or the findings, and the model takes
-// the rest of the width (Plan A.5). Both stay mounted, so the place in the report
-// isn't lost when switching.
-export function ReportWorkspace({ report }: { report: SavedReport }) {
+// The panel beside the model holds the report, the findings, or the scan images
+// (S7.1), and the model takes the rest of the width (Plan A.5). The panel can be
+// hidden so the model has the whole width (S4.1). Everything stays mounted, so
+// the place in the report isn't lost when switching or hiding. The shared page
+// gives it only the report, so it keeps its own tab, and the panel stays shown.
+export function ReportWorkspace({
+  report,
+  chosenTab,
+  setTab,
+  panelShown = true,
+}: {
+  report: SavedReport
+  chosenTab?: Tab | null
+  setTab?: (tab: Tab) => void
+  panelShown?: boolean
+}) {
+  const readOnly = useReadOnly()
   const wording = useWording()
-  const [tab, setTab] = useState<Tab>(() => firstTab(report.findings))
+  const tabs = readOnly ? READ_ONLY_TABS : TABS
+  const [ownTab, setOwnTab] = useState<Tab | null>(null)
+  const chooseTab = setTab ?? setOwnTab
+  const tab = (setTab ? chosenTab : ownTab) ?? firstTab(report.findings)
   const buttons = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
+  const scans = useScanImages(report)
+  const bones = useBones()
+  const markers = useMemo(
+    () => markersFor(report.findings, bones, wording),
+    [report.findings, bones, wording],
+  )
+  const { selectedFindingId } = useWorkspace()
+  const [imageTurn, setImageTurn] = useState<ImageTurn | null>(null)
+
+  // Turns the model to a labeled scan image's view (S7.2).
+  function turnModel(view: ModelView): TurnedTo | null {
+    const marker = imageTurnMarker(markers, selectedFindingId)
+    const bone = marker && bones.find((other) => other.id === marker.boneId)
+    if (!marker || !bone) return null
+    setImageTurn((previous) => ({
+      findingId: marker.findingId,
+      view,
+      count: (previous?.count ?? 0) + 1,
+    }))
+    return { boneName: marker.boneName, side: bone.side }
+  }
+
   const labels: Record<Tab, string> = {
     report: wording.originalReport,
     findings: `Findings (${report.findings.length})`,
+    scans:
+      scans.state.status === 'ready'
+        ? `Scan images (${scans.state.images.length})`
+        : 'Scan images',
   }
 
   function handleKey(event: KeyboardEvent) {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
-    const next = tab === 'report' ? 'findings' : 'report'
-    setTab(next)
+    const by = event.key === 'ArrowRight' ? 1 : -1
+    const next = tabs[(tabs.indexOf(tab) + by + tabs.length) % tabs.length]
+    chooseTab(next)
     buttons.current[next]?.focus()
   }
 
   return (
-    <div className={tab === 'report' ? styles.withReport : styles.withFindings}>
-      <div className={styles.panel}>
+    <div
+      className={
+        !panelShown
+          ? styles.modelOnly
+          : tab === 'findings'
+            ? styles.withFindings
+            : styles.withReport
+      }
+    >
+      <div id={PANEL_ID} className={styles.panel} hidden={!panelShown}>
         <div
           className={styles.tabs}
           role="tablist"
           aria-label="Beside the skeleton"
           onKeyDown={handleKey}
         >
-          {TABS.map((name) => (
+          {tabs.map((name) => (
             <button
               key={name}
               ref={(button) => {
@@ -86,7 +136,7 @@ export function ReportWorkspace({ report }: { report: SavedReport }) {
               aria-selected={tab === name}
               aria-controls={`panel-${name}`}
               tabIndex={tab === name ? 0 : -1}
-              onClick={() => setTab(name)}
+              onClick={() => chooseTab(name)}
             >
               {labels[name]}
             </button>
@@ -99,7 +149,10 @@ export function ReportWorkspace({ report }: { report: SavedReport }) {
           aria-labelledby="tab-report"
           hidden={tab !== 'report'}
         >
-          <ReportPane report={report} visible={tab === 'report'} />
+          <ReportPane
+            report={report}
+            visible={panelShown && tab === 'report'}
+          />
         </div>
         <div
           id="panel-findings"
@@ -110,15 +163,44 @@ export function ReportWorkspace({ report }: { report: SavedReport }) {
         >
           <FindingsList findings={report.findings} showHeading={false} />
         </div>
+        {!readOnly && (
+          <div
+            id="panel-scans"
+            className={styles.tabPanel}
+            role="tabpanel"
+            aria-labelledby="tab-scans"
+            hidden={tab !== 'scans'}
+          >
+            <ScanImages
+              report={report}
+              state={scans.state}
+              setImages={scans.setImages}
+              turnModel={turnModel}
+            />
+          </div>
+        )}
       </div>
-      <ReportModel findings={report.findings} />
+      <SkeletonViewer markers={markers} imageTurn={imageTurn} />
     </div>
   )
 }
 
 // The original report, the model, and the findings for one report (Plan A.5).
+// Keyed by the report, so the chosen tab and a hidden panel start fresh for each.
 function ReportScreen({ reportId }: { reportId: string }) {
+  return <OneReport key={reportId} reportId={reportId} />
+}
+
+function OneReport({ reportId }: { reportId: string }) {
   const report = useReport(reportId)
+  const [chosenTab, setTab] = useState<Tab | null>(null)
+  const [panelShown, setPanelShown] = useState(true)
+
+  // Bringing the panel back always opens the report, as the button says (S4.1).
+  function togglePanel() {
+    if (!panelShown) setTab('report')
+    setPanelShown(!panelShown)
+  }
 
   return (
     <main className={styles.screen}>
@@ -138,6 +220,15 @@ function ReportScreen({ reportId }: { reportId: string }) {
         </div>
         {report.status === 'ready' && (
           <div className={styles.actions}>
+            <button
+              type="button"
+              className="btn btn-quiet"
+              aria-controls={PANEL_ID}
+              aria-expanded={panelShown}
+              onClick={togglePanel}
+            >
+              {panelShown ? 'Show the skeleton only' : 'Show the report again'}
+            </button>
             <Link
               className="btn btn-quiet"
               href={changeReportPath(reportId)}
@@ -163,7 +254,12 @@ function ReportScreen({ reportId }: { reportId: string }) {
         <Suspense
           fallback={<p className="page-message">Loading the skeleton…</p>}
         >
-          <ReportWorkspace key={reportId} report={report.report} />
+          <ReportWorkspace
+            report={report.report}
+            chosenTab={chosenTab}
+            setTab={setTab}
+            panelShown={panelShown}
+          />
         </Suspense>
       )}
     </main>

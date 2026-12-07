@@ -2,6 +2,7 @@ import { Html } from '@react-three/drei'
 import { createPortal, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { Group, Vector3, type Object3D } from 'three'
+import { ChevronDownIcon, ChevronUpIcon } from '../ui/icons.tsx'
 import styles from './FractureMarker.module.css'
 import { linePoints, type PlacedLabel } from './labelSpacing.ts'
 import {
@@ -47,6 +48,9 @@ type FractureMarkerProps = {
   onSelect: (findingId: string) => void
   // Marks a finding the patient entered or changed.
   enteredByLabel: string
+  // Whether the card shows everything, or only its shape and title (#113).
+  open: boolean
+  onToggle: (findingId: string, open: boolean) => void
   // Where this frame's labels would like to go, for LabelLayout to settle.
   labels: Map<string, PlacedLabel>
 }
@@ -59,6 +63,8 @@ function FractureMarker({
   selected,
   onSelect,
   enteredByLabel,
+  open,
+  onToggle,
   labels,
 }: FractureMarkerProps) {
   const position = useMemo(
@@ -66,18 +72,20 @@ function FractureMarker({
     [bone, marker.point],
   )
   const shapeRef = useRef<Group>(null)
-  const labelRef = useRef<HTMLButtonElement | null>(null)
+  const labelRef = useRef<HTMLDivElement | null>(null)
   const invalidate = useThree((state) => state.invalidate)
   // The label appears after the first frame, and frames only draw on demand, so ask
   // for two: one to place the label, and one more now that it's at its final width.
   const connectLabel = useCallback(
-    (element: HTMLButtonElement | null) => {
+    (element: HTMLDivElement | null) => {
       labelRef.current = element
       if (element) invalidate(2)
     },
     [invalidate],
   )
   const lineRef = useRef<SVGSVGElement>(null)
+  // Opening or closing the card changes its size, so lay the labels out again.
+  useEffect(() => invalidate(2), [open, invalidate])
   const drop = marker.stackIndex * LABEL_STACK_GAP
 
   const { findingId } = marker
@@ -184,46 +192,67 @@ function FractureMarker({
         >
           <polyline points={linePoints(LABEL_FAR_GAP, -LABEL_RISE + drop)} />
         </svg>
-        <button
+        <div
           ref={connectLabel}
-          className={`${styles.label} ${styles[marker.certainty]}`}
+          className={styles.card}
           style={
             {
               '--gap': `${LABEL_FAR_GAP}px`,
               '--height': `${-LABEL_RISE + drop}px`,
             } as CSSProperties
           }
-          aria-pressed={selected}
           onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.stopPropagation()
-            onSelect(marker.findingId)
-          }}
         >
-          <strong>
-            <span
-              className={styles.glyph}
-              // A hollow shape is white on the model. On the white label it takes
-              // the label's own color, or it wouldn't show.
-              style={{
-                color: marker.look.fill === '#ffffff' ? undefined : marker.look.fill,
-              }}
-              aria-hidden="true"
-            >
-              {marker.look.glyph}
-            </span>{' '}
-            {marker.title}
-          </strong>
-          {marker.subtitle && <span>{marker.subtitle}</span>}
-          <span>{marker.boneName}</span>
-          <span>{marker.sideLabel}</span>
-          {marker.healing.map((line) => (
-            <span key={line} className={styles.healing}>
-              {line}
+          <button
+            className={`${styles.label} ${styles[marker.certainty]}`}
+            aria-pressed={selected}
+            onClick={(event) => {
+              event.stopPropagation()
+              onSelect(marker.findingId)
+            }}
+          >
+            <strong>
+              <span
+                className={styles.glyph}
+                // A hollow shape is white on the model. On the white label it
+                // takes the label's own color, or it wouldn't show.
+                style={{
+                  color:
+                    marker.look.fill === '#ffffff' ? undefined : marker.look.fill,
+                }}
+                aria-hidden="true"
+              >
+                {marker.look.glyph}
+              </span>{' '}
+              {marker.title}
+            </strong>
+            {/* A closed card hides the rest from sight only, so a screen
+                reader still hears all of it. */}
+            <span className={open ? styles.details : 'visually-hidden'}>
+              {marker.subtitle && <span>{marker.subtitle}</span>}
+              <span>{marker.boneName}</span>
+              <span>{marker.sideLabel}</span>
+              {marker.healing.map((line) => (
+                <span key={line} className={styles.healing}>
+                  {line}
+                </span>
+              ))}
+              {marker.enteredByPatient && <em>{enteredByLabel}</em>}
             </span>
-          ))}
-          {marker.enteredByPatient && <em>{enteredByLabel}</em>}
-        </button>
+          </button>
+          <button
+            className={styles.toggle}
+            aria-expanded={open}
+            aria-label={open ? 'Hide details' : 'Show details'}
+            title={open ? 'Hide details' : 'Show details'}
+            onClick={(event) => {
+              event.stopPropagation()
+              onToggle(marker.findingId, !open)
+            }}
+          >
+            {open ? <ChevronUpIcon /> : <ChevronDownIcon />}
+          </button>
+        </div>
       </Html>
     </group>,
     bone,
