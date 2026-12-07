@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import {
   boneOnScreen,
   cameraState,
@@ -177,4 +177,104 @@ test('clicking a bone keeps the angle the patient was looking from', async ({
   await page.mouse.click(femur.x, femur.y)
   await expect(page.getByText(/^Your left femur/)).toBeVisible()
   expect((await cameraState(page)).azimuth).toBeCloseTo(before.azimuth, 1)
+})
+
+// #114: the clicked bone's outline, and turning and zooming around it.
+function outlinedBones(page: Page) {
+  return page.evaluate(() => {
+    const hook = (globalThis as unknown as {
+      __bonescanViewer?: {
+        scene: {
+          traverse: (visit: (object: {
+            name: string
+            parent: unknown
+            isMesh?: boolean
+            material?: { type: string }
+          }) => void) => void
+        }
+      }
+    }).__bonescanViewer
+    const names = new Set<string>()
+    hook?.scene.traverse((object) => {
+      if (object.isMesh && object.material?.type === 'ShaderMaterial') {
+        // The outline sits in a group inside one of the bone's meshes.
+        let bone = object.parent as { name: string; parent: unknown } | null
+        while (bone && !/_(left|right)$/.test(bone.name)) {
+          bone = bone.parent as { name: string; parent: unknown } | null
+        }
+        if (bone) names.add(bone.name)
+      }
+    })
+    return [...names]
+  })
+}
+
+async function wheelInCorner(page: Page, times: number) {
+  const box = await page.locator('[aria-label="3D skeleton"] canvas').boundingBox()
+  if (!box) throw new Error('No canvas')
+  await page.mouse.move(box.x + 60, box.y + 80)
+  for (let i = 0; i < times; i++) {
+    await page.mouse.wheel(0, -250)
+    await page.waitForTimeout(60)
+  }
+  await page.waitForTimeout(300)
+  await waitForCameraToStop(page)
+}
+
+test('the clicked bone is outlined, and the outline follows the label', async ({
+  page,
+}) => {
+  await openViewer(page)
+  await waitForCameraToStop(page)
+  expect(await outlinedBones(page)).toEqual([])
+
+  const femur = await boneOnScreen(page, 'femur_left')
+  await page.mouse.click(femur.x, femur.y)
+  await expect(page.getByText(/^Your left femur/)).toBeVisible()
+  await expect.poll(() => outlinedBones(page)).toEqual(['femur_left'])
+
+  await waitForCameraToStop(page)
+  const humerus = await boneOnScreen(page, 'humerus_right')
+  await page.mouse.click(humerus.x, humerus.y)
+  await expect(page.getByText(/^Your right humerus/)).toBeVisible()
+  await expect.poll(() => outlinedBones(page)).toEqual(['humerus_right'])
+
+  // Clicking empty space clears both.
+  const box = await page.locator('[aria-label="3D skeleton"] canvas').boundingBox()
+  await page.mouse.click(box!.x + 40, box!.y + box!.height / 2)
+  await expect(page.getByText('Click a bone to see its name.')).toBeVisible()
+  await expect.poll(() => outlinedBones(page)).toEqual([])
+})
+
+test('with a bone chosen, zooming goes toward it, not the pointer', async ({
+  page,
+}) => {
+  await openViewer(page)
+  await waitForCameraToStop(page)
+  const femur = await boneOnScreen(page, 'femur_left')
+  await page.mouse.click(femur.x, femur.y)
+  await waitForCameraToStop(page)
+  // The view slides over to center the bone, keeping its angle.
+  const centered = await boneOnScreen(page, 'femur_left')
+  expect(Math.abs(centered.ndcX)).toBeLessThan(0.05)
+
+  await wheelInCorner(page, 6)
+  // The camera centers the middle of the bone, a little off the bone's origin
+  // measured here, and zooming in widens that gap. Zooming toward the corner
+  // would move it well off the screen (beyond 1).
+  const after = await boneOnScreen(page, 'femur_left')
+  expect(Math.abs(after.ndcX)).toBeLessThan(0.15)
+  expect(Math.abs(after.ndcY)).toBeLessThan(0.15)
+})
+
+test('with nothing chosen, zooming still goes toward the pointer', async ({
+  page,
+}) => {
+  await openViewer(page)
+  await waitForCameraToStop(page)
+  const before = await boneOnScreen(page, 'femur_left')
+  await wheelInCorner(page, 4)
+  const after = await boneOnScreen(page, 'femur_left')
+  // Zooming toward the top left corner pushes the femur down and to the right.
+  expect(after.ndcX).toBeGreaterThan(before.ndcX + 0.1)
 })

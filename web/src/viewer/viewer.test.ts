@@ -11,6 +11,7 @@ import { boneLabel } from './bones.ts'
 import { imageView, imageViewAzimuth, nearestAzimuth, VIEWS } from './cameraViews.ts'
 import {
   boneIdOf,
+  boneMeshes,
   highlightBone,
   markerPosition,
   prepareSkeleton,
@@ -217,4 +218,13 @@ test('boneLabel gives the medical and the everyday name', () => {
   expect(
     boneLabel({ medical: 'radius', everyday: 'forearm bone, thumb side' }),
   ).toBe('radius (forearm bone, thumb side)')
+})
+
+test('boneMeshes gives the bone’s own meshes, not its markers (#114)', () => {
+  const bone = new Group()
+  const surface = new Mesh(undefined, new MeshStandardMaterial())
+  const marker = new Mesh(undefined, new MeshBasicMaterial())
+  bone.add(surface)
+  surface.add(marker)
+  expect(boneMeshes(bone)).toEqual([surface])
 })
