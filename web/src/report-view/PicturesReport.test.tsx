@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { beforeEach, expect, test, vi } from 'vitest'
 import type { SavedReport } from '../workspace/reportStore.ts'
 import WorkspaceController from '../workspace/WorkspaceController.tsx'
@@ -45,12 +45,15 @@ beforeEach(() => {
   })
 })
 
-function renderPane() {
-  return render(
-    <WorkspaceController>
-      <ReportPane report={report} />
-    </WorkspaceController>,
-  )
+// The text's terms load first (S9.2), so the render is awaited.
+async function renderPane() {
+  await act(async () => {
+    render(
+      <WorkspaceController>
+        <ReportPane report={report} />
+      </WorkspaceController>,
+    )
+  })
 }
 
 test('a report from pictures shows the checked text with its wording marked, then the pictures', async () => {
@@ -58,7 +61,7 @@ test('a report from pictures shows the checked text with its wording marked, the
     { page: 1, name: '1.png', blob: new Blob(['a']) },
     { page: 2, name: '2.jpg', blob: new Blob(['b']) },
   ])
-  renderPane()
+  await renderPane()
   expect(screen.getByText(/Added from pictures/)).toBeTruthy()
   expect(
     screen.getByRole('button', { name: 'Distal radius fracture' }),
@@ -74,7 +77,7 @@ test('a scanned PDF is offered as a link', async () => {
   mocks.loadReportPictures.mockResolvedValue([
     { page: 1, name: '1.pdf', blob: new Blob(['%PDF-']) },
   ])
-  renderPane()
+  await renderPane()
   expect(
     await screen.findByRole('link', { name: 'Open the scanned PDF you added' }),
   ).toBeTruthy()
@@ -82,6 +85,6 @@ test('a scanned PDF is offered as a link', async () => {
 
 test('says so when the pictures can’t be loaded', async () => {
   mocks.loadReportPictures.mockRejectedValue(new Error('down'))
-  renderPane()
+  await renderPane()
   expect(await screen.findByText(/could not be loaded/)).toBeTruthy()
 })
