@@ -10,24 +10,21 @@ import ReportPane from '../report-view/ReportPane.tsx'
 import Link from '../routing/Link.tsx'
 import { changeReportPath, paths } from '../routing/paths.ts'
 import { useBones } from '../viewer/bones.ts'
+import type { ImageTurn, ModelView } from '../viewer/cameraViews.ts'
 import { markersFor } from '../viewer/markers.ts'
 import DeleteReport from './DeleteReport.tsx'
 import { formatExamDate } from './examDate.ts'
 import FindingsList from './FindingsList.tsx'
+import { imageTurnMarker, type TurnedTo } from './imageViews.ts'
 import styles from './ReportScreen.module.css'
 import type { SavedFinding, SavedReport } from './reportStore.ts'
 import ScanImages from './ScanImages.tsx'
 import { useScanImages } from './useScanImages.ts'
 import { useReport } from './useReport.ts'
+import { useWorkspace } from './workspaceState.ts'
 
 // The 3D code is large, so only this screen loads it.
 const SkeletonViewer = lazy(() => import('../viewer/SkeletonViewer.tsx'))
-
-function ReportModel({ findings }: { findings: SavedFinding[] }) {
-  const bones = useBones()
-  const markers = useMemo(() => markersFor(findings, bones), [findings, bones])
-  return <SkeletonViewer markers={markers} />
-}
 
 type Tab = 'report' | 'findings' | 'scans'
 const TABS: Tab[] = ['report', 'findings', 'scans']
@@ -48,6 +45,27 @@ function ReportWorkspace({ report }: { report: SavedReport }) {
   const [tab, setTab] = useState<Tab>(() => firstTab(report.findings))
   const buttons = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
   const scans = useScanImages(report)
+  const bones = useBones()
+  const markers = useMemo(
+    () => markersFor(report.findings, bones),
+    [report.findings, bones],
+  )
+  const { selectedFindingId } = useWorkspace()
+  const [imageTurn, setImageTurn] = useState<ImageTurn | null>(null)
+
+  // Turns the model to a labeled scan image's view (S7.2).
+  function turnModel(view: ModelView): TurnedTo | null {
+    const marker = imageTurnMarker(markers, selectedFindingId)
+    const bone = marker && bones.find((other) => other.id === marker.boneId)
+    if (!marker || !bone) return null
+    setImageTurn((previous) => ({
+      findingId: marker.findingId,
+      view,
+      count: (previous?.count ?? 0) + 1,
+    }))
+    return { boneName: marker.boneName, side: bone.side }
+  }
+
   const labels: Record<Tab, string> = {
     report: 'Your original report',
     findings: `Findings (${report.findings.length})`,
@@ -123,10 +141,11 @@ function ReportWorkspace({ report }: { report: SavedReport }) {
             report={report}
             state={scans.state}
             setImages={scans.setImages}
+            turnModel={turnModel}
           />
         </div>
       </div>
-      <ReportModel findings={report.findings} />
+      <SkeletonViewer markers={markers} imageTurn={imageTurn} />
     </div>
   )
 }
