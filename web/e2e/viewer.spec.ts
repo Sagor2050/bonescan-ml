@@ -340,3 +340,21 @@ test('the chosen bone’s name shows on the model, and Clear clears it', async (
   await expect(page.getByText('Click a bone to see its name.')).toBeVisible()
   await expect.poll(() => outlinedBones(page)).toEqual([])
 })
+
+test('in a narrow window the chosen bone’s name stays inside its box', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 930, height: 900 })
+  await openViewer(page)
+  await waitForCameraToStop(page)
+  const tibia = await boneOnScreen(page, 'tibia_right')
+  await page.mouse.click(tibia.x, tibia.y)
+  const name = page.getByText('Your right tibia (shinbone)')
+  await expect(name).toBeVisible()
+  const box = await name.locator('..').boundingBox()
+  const text = await name.boundingBox()
+  expect(text!.x + text!.width).toBeLessThanOrEqual(box!.x + box!.width)
+  // Above the views along the bottom, not squeezed in beside them.
+  const views = await page.getByRole('group', { name: 'Views' }).boundingBox()
+  expect(box!.y + box!.height).toBeLessThanOrEqual(views!.y)
+})

@@ -217,8 +217,8 @@ test('the line is on the same side as the label', async ({ page }) => {
   const line = model_.locator('svg[data-flip]')
   await expect(line).toHaveAttribute('data-flip', /true|false/)
   const flip = await line.getAttribute('data-flip')
-  const label = model_.getByRole('button', { name: /radius/ })
-  await expect(label).toHaveAttribute('data-flip', flip ?? '')
+  const card = model_.getByRole('button', { name: /radius/ }).locator('..')
+  await expect(card).toHaveAttribute('data-flip', flip ?? '')
 })
 
 test('a small marker is still easy to click', async ({ page }) => {
@@ -269,6 +269,91 @@ test('a label points away from the middle of the body, even when zoomed in', asy
   await waitForCameraToStop(page)
   // The left tibia, with the label on the viewer's right: away from the other leg.
   await expect(
-    model(page).getByRole('button', { name: /tibia/ }),
+    model(page).getByRole('button', { name: /tibia/ }).locator('..'),
   ).toHaveAttribute('data-flip', 'false')
+})
+
+test.describe('fracture cards open and close (#113)', () => {
+  const card = (page: Page, bone: RegExp) =>
+    model(page).getByRole('button', { name: bone }).locator('..')
+  const toggle = (page: Page, bone: RegExp) =>
+    card(page, bone).getByRole('button', { name: /details/ })
+  const openCount = (page: Page) =>
+    model(page).getByRole('button', { name: 'Hide details' }).count()
+
+  test('a card closes to its title and opens again', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openViewer(page, '/reports/sample-mixed')
+    const femur = card(page, /femur/)
+    await expect(femur.getByText('Your right side')).toBeVisible()
+
+    await toggle(page, /femur/).click()
+    await expect(toggle(page, /femur/)).toHaveAttribute('aria-expanded', 'false')
+    await expect(femur.getByText('Fracture')).toBeVisible()
+    // Hidden from sight, but a screen reader still hears the whole card.
+    await expect(femur.getByText('Your right side')).not.toBeInViewport()
+    await expect(
+      model(page).getByRole('button', { name: /Fracture.*femur.*right side/ }),
+    ).toHaveCount(1)
+
+    await toggle(page, /femur/).click()
+    await expect(toggle(page, /femur/)).toHaveAttribute('aria-expanded', 'true')
+    await expect(femur.getByText('Your right side')).toBeInViewport()
+  })
+
+  test('fewer cards are open in a smaller window', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openViewer(page, '/reports/sample-mixed')
+    await expect.poll(() => openCount(page)).toBe(4)
+
+    await page.setViewportSize({ width: 1024, height: 640 })
+    await expect.poll(() => openCount(page)).toBe(2)
+    // Every marker keeps its card, closed or open.
+    await expect(model(page).getByRole('button', { name: /details/ })).toHaveCount(4)
+  })
+
+  test('opening one more card closes another, keeping to the limit', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await openViewer(page, '/reports/sample-mixed')
+    await expect.poll(() => openCount(page)).toBe(3)
+    const closed = model(page).getByRole('button', { name: 'Show details' })
+    await expect(closed).toHaveCount(1)
+    await closed.click()
+    await expect.poll(() => openCount(page)).toBe(3)
+  })
+
+  test('choosing a finding opens its card', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await openViewer(page, '/reports/sample-mixed')
+    await toggle(page, /tibia/).click()
+    await expect(toggle(page, /tibia/)).toHaveAttribute('aria-expanded', 'false')
+    await model(page).getByRole('button', { name: /tibia/ }).click()
+    await expect(toggle(page, /tibia/)).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  test('a card hides while its marker is out of view', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await openViewer(page, '/reports/sample-mixed')
+    const humerus = card(page, /humerus/)
+    await expect(humerus).toBeVisible()
+    // Going to the fibula fracture zooms in on the foot, leaving the arm above.
+    await model(page).getByRole('button', { name: /fibula/ }).click()
+    await waitForCameraToStop(page)
+    await expect(humerus).toBeHidden()
+    await page.getByRole('button', { name: 'Starting view' }).click()
+    await expect(humerus).toBeVisible()
+  })
+
+  test('the cards are smaller in a smaller window', async ({ page }) => {
+    // The title is one line, so its height follows the size of the words.
+    const titleHeight = async () =>
+      (await card(page, /femur/).locator('strong').boundingBox())?.height ?? 0
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openViewer(page, '/reports/sample-mixed')
+    const large = await titleHeight()
+    await page.setViewportSize({ width: 1024, height: 640 })
+    await expect.poll(titleHeight).toBeLessThan(large)
+  })
 })

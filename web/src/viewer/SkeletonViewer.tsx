@@ -28,7 +28,13 @@ import {
   Vector3,
   type Object3D,
 } from 'three'
-import { InfoIcon, MinusIcon, PlusIcon, ResetViewIcon } from '../ui/icons.tsx'
+import {
+  CrossIcon,
+  InfoIcon,
+  MinusIcon,
+  PlusIcon,
+  ResetViewIcon,
+} from '../ui/icons.tsx'
 import ModelCredit from '../ui/ModelCredit.tsx'
 import { useWorkspace } from '../workspace/workspaceState.ts'
 import { boneLabel, useBones, type Bone } from './bones.ts'
@@ -46,6 +52,12 @@ import {
   type ImageTurn,
 } from './cameraViews.ts'
 import FractureMarker from './FractureMarker.tsx'
+import {
+  openCardLimit,
+  openCards,
+  withChoice,
+  type CardChoice,
+} from './fractureCards.ts'
 import LabelLayout from './LabelLayout.tsx'
 import type { PlacedLabel } from './labelSpacing.ts'
 import type { MarkerSpec } from './markers.ts'
@@ -221,6 +233,28 @@ function Skeleton({
   const ids = useMemo(() => new Set(byId.keys()), [byId])
   const labels = useMemo(() => new Map<string, PlacedLabel>(), [])
 
+  // Only a few cards are open at once, fewer in a smaller view, so the model
+  // stays in sight (#113). Choosing a finding opens its card.
+  const size = useThree((state) => state.size)
+  const [cardChoices, setCardChoices] = useState<CardChoice[]>([])
+  const [openedFor, setOpenedFor] = useState<[string | null, number] | null>(
+    null,
+  )
+  if (openedFor?.[0] !== selectedFindingId || openedFor[1] !== selectionCount) {
+    setOpenedFor([selectedFindingId, selectionCount])
+    if (selectedFindingId) {
+      setCardChoices((choices) => withChoice(choices, selectedFindingId, true))
+    }
+  }
+  const shownMarkers = markers.filter(
+    (marker) => !shownAloneId || marker.boneId === shownAloneId,
+  )
+  const open = openCards(
+    shownMarkers.map((marker) => marker.findingId),
+    cardChoices,
+    openCardLimit(size.width, size.height),
+  )
+
   // A finding with no named part marks the whole bone (S3.1).
   const wholeBoneIds = useMemo(
     () =>
@@ -325,16 +359,21 @@ function Skeleton({
           tint={!wholeBoneIds.split(' ').includes(selectedBone.name)}
         />
       )}
-      {markers.map((marker) => {
+      {shownMarkers.map((marker) => {
         const bone = skeleton.getObjectByName(marker.boneId)
-        const shown = !shownAloneId || marker.boneId === shownAloneId
-        return bone && shown ? (
+        return bone ? (
           <FractureMarker
             key={marker.findingId}
             marker={marker}
             bone={bone}
             selected={marker.findingId === selectedFindingId}
             onSelect={onSelectFinding}
+            open={open.has(marker.findingId)}
+            onToggle={(findingId, opening) =>
+              setCardChoices((choices) =>
+                withChoice(choices, findingId, opening),
+              )
+            }
             labels={labels}
           />
         ) : null
@@ -520,16 +559,17 @@ function SkeletonViewer({
           {selectedBone && (
             <p className={styles.selected}>
               <span className={styles.selectedTag}>Selected</span>
-              <strong>
-                Your {selectedBone.side} {boneLabel(selectedBone)}
-              </strong>
               <button
                 className={styles.clear}
                 aria-label="Clear the selected bone"
+                title="Clear the selected bone"
                 onClick={() => setSelectedBone(null)}
               >
-                Clear
+                <CrossIcon />
               </button>
+              <strong>
+                Your {selectedBone.side} {boneLabel(selectedBone)}
+              </strong>
             </p>
           )}
         </div>
