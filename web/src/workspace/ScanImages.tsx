@@ -374,28 +374,36 @@ function ScanImages({
                     }}
                   />
                 </div>
-                <ViewMenu
-                  image={image}
-                  rawText={report.raw_text}
-                  onLabeled={(labeled) => {
-                    setImages((before) =>
-                      before.map((other) =>
-                        other.id === labeled.id ? labeled : other,
-                      ),
-                    )
-                    lookAt(labeled)
-                  }}
-                />
-                <ScanImageView
-                  image={image}
-                  lookingAt={lookingAt}
-                  onLook={() => lookAt(image)}
-                />
-                {message && (
-                  <p className={styles.turned} role="status">
-                    {message}
-                  </p>
-                )}
+                {/* A third of the width, so the image doesn't push the rest
+                    out of the pane. Open full size shows all of it. */}
+                <div className={styles.itemBody}>
+                  <div className={styles.thumbnail}>
+                    <ScanImageView
+                      image={image}
+                      lookingAt={lookingAt}
+                      onLook={() => lookAt(image)}
+                    />
+                  </div>
+                  <div className={styles.itemDetails}>
+                    <ViewMenu
+                      image={image}
+                      rawText={report.raw_text}
+                      onLabeled={(labeled) => {
+                        setImages((before) =>
+                          before.map((other) =>
+                            other.id === labeled.id ? labeled : other,
+                          ),
+                        )
+                        lookAt(labeled)
+                      }}
+                    />
+                    {message && (
+                      <p className={styles.turned} role="status">
+                        {message}
+                      </p>
+                    )}
+                  </div>
+                </div>
               </li>
             )
           })}

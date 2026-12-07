@@ -1,9 +1,24 @@
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react'
+import { MinusIcon, PlusIcon } from '../ui/icons.tsx'
 import type { SavedReport } from '../workspace/reportStore.ts'
 import { useWorkspace } from '../workspace/workspaceState.ts'
 import PastedReport from './PastedReport.tsx'
 import PicturesReport from './PicturesReport.tsx'
 import styles from './ReportPane.module.css'
+import {
+  biggerZoom,
+  FIT_TO_PANE,
+  smallerZoom,
+  ZOOM_STEPS,
+  zoomPercent,
+} from './reportZoom.ts'
 
 // PDF.js is large, and pasted reports don't need it.
 const PdfReport = lazy(() => import('./PdfReport.tsx'))
@@ -26,6 +41,31 @@ function ReportPane({
 }) {
   const { selectedFindingId, selectionCount } = useWorkspace()
   const pageRef = useRef<HTMLDivElement>(null)
+  const [zoom, setZoom] = useState(FIT_TO_PANE)
+  // Where the middle of the view was in the report, as a share of its size,
+  // so changing the size keeps the patient's place.
+  const place = useRef<{ x: number; y: number } | null>(null)
+
+  function changeZoom(next: number) {
+    const page = pageRef.current
+    if (page && page.scrollHeight > 0) {
+      place.current = {
+        x: (page.scrollLeft + page.clientWidth / 2) / page.scrollWidth,
+        y: (page.scrollTop + page.clientHeight / 2) / page.scrollHeight,
+      }
+    }
+    setZoom(next)
+  }
+
+  // The pages take their new size as they render, so this runs once they have.
+  useLayoutEffect(() => {
+    const page = pageRef.current
+    const kept = place.current
+    place.current = null
+    if (!page || !kept) return
+    page.scrollTop = kept.y * page.scrollHeight - page.clientHeight / 2
+    page.scrollLeft = kept.x * page.scrollWidth - page.clientWidth / 2
+  }, [zoom])
 
   const selected = report.findings.find(
     (finding) => finding.id === selectedFindingId,
@@ -47,6 +87,25 @@ function ReportPane({
     pieces[0].scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [selectedFindingId, selectionCount, visible])
 
+  const isPdf = report.source === 'pdf'
+  const document = (
+    <div
+      ref={pageRef}
+      className={`${styles.page} ${isPdf ? styles.pdfPages : ''}`}
+      tabIndex={0}
+    >
+      {isPdf ? (
+        <Suspense fallback={<p>Loading your report…</p>}>
+          <PdfReport report={report} zoom={zoom} />
+        </Suspense>
+      ) : report.source === 'pictures' ? (
+        <PicturesReport report={report} />
+      ) : (
+        <PastedReport report={report} />
+      )}
+    </div>
+  )
+
   return (
     <section className={styles.pane} aria-label="Your original report">
       {enteredWithNoWording && (
@@ -54,17 +113,42 @@ function ReportPane({
           Entered by you. This finding has no wording in the report.
         </p>
       )}
-      <div ref={pageRef} className={styles.page} tabIndex={0}>
-        {report.source === 'pdf' ? (
-          <Suspense fallback={<p>Loading your report…</p>}>
-            <PdfReport report={report} />
-          </Suspense>
-        ) : report.source === 'pictures' ? (
-          <PicturesReport report={report} />
-        ) : (
-          <PastedReport report={report} />
-        )}
-      </div>
+      {isPdf ? (
+        // Dark around the pages, with the size buttons along the top, as in
+        // most PDF readers, so the buttons read as working on the PDF (#115).
+        <div className={styles.pdfViewer}>
+          <div className={styles.zoom} role="group" aria-label="Report size">
+            <button
+              aria-label="Make the report smaller"
+              title="Make the report smaller"
+              disabled={zoom === ZOOM_STEPS[0]}
+              onClick={() => changeZoom(smallerZoom(zoom))}
+            >
+              <MinusIcon />
+            </button>
+            <output className={styles.zoomLevel} aria-live="polite">
+              {zoomPercent(zoom)}
+            </output>
+            <button
+              aria-label="Make the report bigger"
+              title="Make the report bigger"
+              disabled={zoom === ZOOM_STEPS[ZOOM_STEPS.length - 1]}
+              onClick={() => changeZoom(biggerZoom(zoom))}
+            >
+              <PlusIcon />
+            </button>
+            <button
+              disabled={zoom === FIT_TO_PANE}
+              onClick={() => changeZoom(FIT_TO_PANE)}
+            >
+              Fit to pane
+            </button>
+          </div>
+          {document}
+        </div>
+      ) : (
+        document
+      )}
       <p className={styles.careTeam}>
         Questions about what this means? Ask your care team.
       </p>

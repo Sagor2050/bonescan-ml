@@ -56,27 +56,22 @@
   gap: 0.25rem;
 }
 
-/* The report needs the width: it's what makes its small print readable on a
-   13-inch laptop (NFR12). The findings don't, so the model gets the room. */
-.withReport,
-.withFindings,
-.modelOnly {
+/* The same width for the report, the findings, and the scan images, so the
+   model doesn't jump when the tab changes. It grows past that when the tab
+   names need more, as in a wider font, so none is cut off. The model gets the
+   rest. A PDF's small print is made bigger with its own size buttons (#115). */
+.layout {
   display: grid;
   flex: 1;
+  grid-template-columns:
+    minmax(clamp(26rem, 30%, 32rem), max-content)
+    minmax(0, 1fr);
   gap: 1rem;
   min-height: 0;
 }
 
-.withReport {
-  grid-template-columns: minmax(0, 46fr) minmax(0, 54fr);
-}
-
-.withFindings {
-  grid-template-columns: 20rem minmax(0, 1fr);
-}
-
 /* The patient hid the panel, so the model takes the whole width (S4.1). */
-.modelOnly {
+.layout.modelOnly {
   grid-template-columns: minmax(0, 1fr);
 }
 
@@ -127,9 +122,28 @@ button.tab[aria-selected='true']:hover {
   font-weight: 650;
 }
 
+/* The name and its bold room share one place, so the tab is as wide as the
+   bold name whether it's chosen or not. */
+button.tab {
+  display: inline-grid;
+}
+
+.tabName,
+.tabRoom {
+  grid-area: 1 / 1;
+}
+
+.tabRoom {
+  visibility: hidden;
+  font-weight: 650;
+}
+
 .tabPanel {
   flex: 1;
   min-height: 0;
+  /* Only the tab names set how wide the panel needs to be, not what's in
+     the tabs, such as a PDF made bigger than the pane. */
+  contain: inline-size;
 }
 
 .tabPanel[hidden] {

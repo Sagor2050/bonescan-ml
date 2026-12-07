@@ -413,7 +413,8 @@ function SkeletonViewer({
   onMarkerClick?: (findingId: string) => void
 }) {
   const bones = useBones()
-  const { selectedFindingId, selectionCount, selectFinding } = useWorkspace()
+  const { selectedFindingId, selectionCount, selectFinding, clearSelection } =
+    useWorkspace()
   const controlsRef = useRef<CameraControls | null>(null)
   const [controls, setControls] = useState<CameraControls | null>(null)
   const [selectedBone, setSelectedBone] = useState<Bone | null>(null)
@@ -437,6 +438,11 @@ function SkeletonViewer({
     instance.setLookAt(...START_POSITION, ...START_TARGET, false)
     setControls(instance)
   }, [])
+
+  function selectBone(bone: Bone | null) {
+    setSelectedBone(bone)
+    clearSelection()
+  }
 
   function goToView(azimuth: number) {
     const current = controlsRef.current
@@ -506,7 +512,7 @@ function SkeletonViewer({
                 imageTurn={imageTurn}
                 selectedBoneId={selectedBone?.id ?? null}
                 onSelectBone={(bone) => {
-                  setSelectedBone(bone)
+                  selectBone(bone)
                   if (bone) onBoneClick?.(bone)
                 }}
                 onSelectFinding={(findingId) => {
