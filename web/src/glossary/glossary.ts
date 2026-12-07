@@ -165,7 +165,10 @@ let glossary: Promise<Glossary> | undefined
 export function loadGlossary() {
   glossary ??= Promise.all([
     loadTerms().catch(() => []),
-    loadBones().catch(() => []),
+    // Called inside a promise, so even a fetch that throws at once is caught.
+    Promise.resolve()
+      .then(loadBones)
+      .catch(() => []),
   ]).then(([terms, bones]) => buildGlossary(terms, bones))
   return glossary
 }

@@ -141,6 +141,30 @@
   background: #ffdf70;
 }
 
+/* Wording cut around its terms (S9.2) looks like one mark. Chosen, all of it is
+   outlined, and focus on its lead outlines all of it too. */
+.wordingRun.selected .wording {
+  border-bottom-width: 2px;
+  background: #ffdf70;
+}
+
+.wordingRun.selected .lead {
+  outline: none;
+}
+
+.wordingRun.selected {
+  outline: 2px solid var(--ink);
+}
+
+.wordingRun:has(.lead:focus-visible) {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.wordingRun .lead:focus-visible {
+  outline: none;
+}
+
 /* A report added from pictures: the checked text, then the pictures (S8.1). */
 .fromPictures {
   display: grid;

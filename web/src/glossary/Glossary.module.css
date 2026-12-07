@@ -22,6 +22,32 @@
   box-shadow: 0 0 0 1px var(--brand);
 }
 
+/* A word on a PDF page, drawn over the page, which stays exactly as added
+   (NFR4). A dotted line under the word marks it, so the marking doesn't rest on
+   color (NFR12). It sits above any finding highlight on the same words. */
+button.termBox {
+  position: absolute;
+  z-index: 1;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px dotted var(--brand);
+  border-radius: 0;
+  background: transparent;
+}
+
+button.termBox:hover:not(:disabled) {
+  border-color: var(--brand);
+  border-bottom-style: solid;
+  background: rgb(15 94 102 / 12%);
+}
+
+button.termBox[aria-expanded='true'] {
+  border-bottom-style: solid;
+  outline: 2px solid var(--brand);
+  background: rgb(15 94 102 / 12%);
+}
+
 /* Floats over the page, so a scrolling pane can't cut it off. Its place is set
    beside the term before it's drawn. */
 .popover {
