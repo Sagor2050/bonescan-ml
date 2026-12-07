@@ -121,3 +121,10 @@ test('a normal visit shows no failed-link message', () => {
   render(<SignInPage />)
   expect(screen.queryByRole('status')).toBeNull()
 })
+
+test('offers a quick demo that needs no account', () => {
+  render(<SignInPage />)
+  const link = screen.getByRole('link', { name: 'Try a quick demo' })
+  expect(link.getAttribute('href')).toBe('/demo')
+  expect(screen.getByText(/The report is deleted within 24 hours/)).toBeTruthy()
+})

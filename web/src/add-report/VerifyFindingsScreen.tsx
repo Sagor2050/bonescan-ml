@@ -1,6 +1,5 @@
 import { Suspense, useState } from 'react'
 import Link from '../routing/Link.tsx'
-import { paths, reportPath } from '../routing/paths.ts'
 import { navigate } from '../routing/router.ts'
 import Steps from '../ui/Steps.tsx'
 import { formatExamDate } from '../workspace/examDate.ts'
@@ -16,7 +15,7 @@ import {
   repeatedFindings,
 } from './findingEdits.ts'
 import FindingsEditor from './FindingsEditor.tsx'
-import { saveReport } from './saveReport.ts'
+import { accountFlow, type AddFlow } from './flow.ts'
 import styles from './VerifyFindingsScreen.module.css'
 
 function ExamDate({
@@ -75,7 +74,7 @@ function ExamDate({
   )
 }
 
-function VerifyFindingsScreen() {
+function VerifyFindingsScreen({ flow = accountFlow }: { flow?: AddFlow }) {
   const draft = useDraftReport()
   const today = localToday()
   const [examDate, setExamDate] = useState(draft?.readerExamDate ?? '')
@@ -89,7 +88,7 @@ function VerifyFindingsScreen() {
         <h1>Check the findings</h1>
         <p className={styles.lead}>There's no report to check right now.</p>
         <p>
-          <Link className="btn" href={paths.addReport}>
+          <Link className="btn" href={flow.addReport}>
             Add a report
           </Link>
         </p>
@@ -108,12 +107,12 @@ function VerifyFindingsScreen() {
     setSaving(true)
     setSaveError(null)
     try {
-      const id = await saveReport(current, {
+      const where = await flow.confirm(current, {
         examDate,
         source: fromReport ? 'report' : 'patient',
       })
       setDraftReport(null)
-      navigate(reportPath(id))
+      navigate(where)
     } catch (error) {
       setSaveError(
         error instanceof Error
@@ -156,7 +155,7 @@ function VerifyFindingsScreen() {
 
       <div className={styles.actions}>
         <div className={styles.actionsRow}>
-          <p>Nothing is saved until you confirm.</p>
+          <p>{flow.confirmNote}</p>
           <button
             type="button"
             className="btn-primary btn-large"

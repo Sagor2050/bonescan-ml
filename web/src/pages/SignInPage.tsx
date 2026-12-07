@@ -230,6 +230,15 @@ function SignInPage() {
       <p className={styles.footer}>
         New here? <Link href={paths.createAccount}>Create account</Link>
       </p>
+      <div className={styles.demo}>
+        <p>
+          <strong>Just want to look first?</strong> Try it with one report and
+          no account. The report is deleted within 24 hours.
+        </p>
+        <Link className="btn" href={paths.demo}>
+          Try a quick demo
+        </Link>
+      </div>
     </AuthCard>
   )
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { isDemo } from '../demo/demoReport.ts'
 import { isSample, type SavedReport } from './reportStore.ts'
 import { loadScanImages, type ScanImage } from './scanImages.ts'
 
@@ -16,8 +17,9 @@ export function useScanImages(report: SavedReport) {
 
   useEffect(() => {
     let current = true
-    if (isSample(report.id)) {
-      // The fictional samples in development have nowhere to keep images.
+    if (isSample(report.id) || isDemo(report.id)) {
+      // The fictional samples in development, and the quick demo (S11.1), have
+      // nowhere to keep images.
       Promise.resolve().then(() => {
         if (current) {
           setLoaded({ reportId: report.id, state: { status: 'ready', images: [] } })

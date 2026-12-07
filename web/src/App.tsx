@@ -3,6 +3,9 @@ import AccountScreen from './account/AccountScreen.tsx'
 import AddReportScreen from './add-report/AddReportScreen.tsx'
 import CheckTextScreen from './add-report/CheckTextScreen.tsx'
 import VerifyFindingsScreen from './add-report/VerifyFindingsScreen.tsx'
+import { demoFlow } from './demo/demoFlow.ts'
+import DemoLayout from './demo/DemoLayout.tsx'
+import { DemoAddScreen, DemoReportScreen } from './demo/DemoScreens.tsx'
 import HomePage from './pages/HomePage.tsx'
 import RegisterPage from './pages/RegisterPage.tsx'
 import ResetPasswordPage from './pages/ResetPasswordPage.tsx'
@@ -116,6 +119,39 @@ const routes: Route[] = [
   {
     path: paths.shared,
     render: ({ token }) => <SharedReportsScreen key={token} token={token} />,
+  },
+  // The quick demo (S11.1): no sign-in, and nothing is saved.
+  {
+    path: paths.demo,
+    render: () => (
+      <DemoLayout>
+        <DemoAddScreen />
+      </DemoLayout>
+    ),
+  },
+  {
+    path: paths.demoCheckText,
+    render: () => (
+      <DemoLayout>
+        <CheckTextScreen flow={demoFlow} />
+      </DemoLayout>
+    ),
+  },
+  {
+    path: paths.demoVerifyFindings,
+    render: () => (
+      <DemoLayout>
+        <VerifyFindingsScreen flow={demoFlow} />
+      </DemoLayout>
+    ),
+  },
+  {
+    path: paths.demoReport,
+    render: () => (
+      <DemoLayout>
+        <DemoReportScreen />
+      </DemoLayout>
+    ),
   },
   ...(MarkerPointsPage
     ? [

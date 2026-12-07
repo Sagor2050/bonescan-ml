@@ -110,3 +110,17 @@ button.textButton:hover:not(:disabled) {
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+
+/* The way into the quick demo (S11.1), set apart from signing in. */
+.demo {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  text-align: center;
+}
+
+.demo p {
+  margin: 0 0 0.75rem;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
