@@ -135,6 +135,18 @@ select testkit.must_fail(
   'an 11th scan image');
 select testkit.must_fail(
   $$update public.scan_images set file_name = 'renamed'$$, 'A changes a scan image');
+-- The view label is the one thing that can change (S7.2).
+select testkit.must_affect(
+  $$update public.scan_images set view = 'lateral' where file_name = 'xray-1.png'$$,
+  1, 'A labels a scan image''s view');
+select testkit.must_affect(
+  $$update public.scan_images set view = null where file_name = 'xray-1.png'$$,
+  1, 'A clears a scan image''s view');
+select testkit.must_fail(
+  $$update public.scan_images set view = 'sideways'$$, 'a view that is not in Requirements A.7');
+select testkit.must_fail(
+  $$update public.scan_images set view = 'front', file_path = 'elsewhere.png'$$,
+  'A moves a scan image while labeling it');
 select testkit.must_fail(
   $$insert into public.scan_images (report_id, file_path, content_type)
     values ('11111111-0000-0000-0000-000000000001',
@@ -147,6 +159,8 @@ select testkit.must_affect(
 select testkit.act_as('bbbbbbbb-0000-0000-0000-000000000002');
 select testkit.must_affect($$select * from public.scan_images$$, 0, 'B sees none of A''s scan images');
 select testkit.must_affect($$delete from public.scan_images$$, 0, 'B can''t remove A''s scan images');
+select testkit.must_affect(
+  $$update public.scan_images set view = 'front'$$, 0, 'B can''t label A''s scan images');
 select testkit.must_fail(
   $$insert into public.scan_images (report_id, file_path, content_type)
     values ('11111111-0000-0000-0000-000000000001',

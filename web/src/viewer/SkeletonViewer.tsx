@@ -9,6 +9,7 @@ import { boneLabel, useBones, type Bone } from './bones.ts'
 import {
   FIELD_OF_VIEW,
   focusView,
+  imageView,
   MAX_DISTANCE,
   MIN_DISTANCE,
   nearestAzimuth,
@@ -16,6 +17,7 @@ import {
   START_TARGET,
   VIEWS,
   ZOOM_STEP,
+  type ImageTurn,
 } from './cameraViews.ts'
 import FractureMarker from './FractureMarker.tsx'
 import LabelLayout from './LabelLayout.tsx'
@@ -56,6 +58,7 @@ function Skeleton({
   selectedFindingId,
   selectionCount,
   shownAloneId,
+  imageTurn,
   onSelectBone,
   onSelectFinding,
 }: {
@@ -65,6 +68,7 @@ function Skeleton({
   selectedFindingId: string | null
   selectionCount: number
   shownAloneId: string | null
+  imageTurn: ImageTurn | null
   onSelectBone: (bone: Bone | null) => void
   onSelectFinding: (findingId: string) => void
 }) {
@@ -114,6 +118,28 @@ function Skeleton({
     const point = bone.localToWorld(markerPosition(bone, marker.point))
     moveCameraTo(controls, bone, point)
   }, [controls, markers, selectedFindingId, selectionCount, skeleton])
+
+  // Looking at a labeled scan image turns the model to show the fractured bone
+  // from that image's view (S7.2). Only a request does this, so an unlabeled
+  // image leaves the model where it is.
+  useEffect(() => {
+    if (!controls || !imageTurn) return
+    const marker = markers.find(
+      (candidate) => candidate.findingId === imageTurn.findingId,
+    )
+    const bone = marker && skeleton.getObjectByName(marker.boneId)
+    const side = marker && byId.get(marker.boneId)?.side
+    if (!marker || !bone || !side) return
+    const point = bone.localToWorld(markerPosition(bone, marker.point))
+    const { radius } = boneBox(bone).getBoundingSphere(new Sphere())
+    const { position, target } = imageView(
+      [point.x, point.y, point.z],
+      radius,
+      imageTurn.view,
+      side,
+    )
+    void controls.setLookAt(...position, ...target, true)
+  }, [byId, controls, imageTurn, markers, skeleton])
 
   // Showing a bone on its own also brings it into the view.
   useEffect(() => {
@@ -177,7 +203,13 @@ function ExposeForTests({ controls }: { controls: CameraControls | null }) {
   return null
 }
 
-function SkeletonViewer({ markers }: { markers: MarkerSpec[] }) {
+function SkeletonViewer({
+  markers,
+  imageTurn = null,
+}: {
+  markers: MarkerSpec[]
+  imageTurn?: ImageTurn | null
+}) {
   const bones = useBones()
   const { selectedFindingId, selectionCount, selectFinding } = useWorkspace()
   const controlsRef = useRef<CameraControls | null>(null)
@@ -267,6 +299,7 @@ function SkeletonViewer({ markers }: { markers: MarkerSpec[] }) {
                 selectedFindingId={selectedFindingId}
                 selectionCount={selectionCount}
                 shownAloneId={shownAloneId}
+                imageTurn={imageTurn}
                 onSelectBone={setSelectedBone}
                 onSelectFinding={selectFinding}
               />

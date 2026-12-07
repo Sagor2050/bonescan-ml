@@ -4,6 +4,7 @@ import {
   scanImagePath,
   supabase,
 } from '../account/supabase.ts'
+import type { ImageView } from './imageViews.ts'
 
 // Scan images the patient attaches to a report (S7.1). They are for comparing
 // with the model and are shown exactly as added (NFR4). They never place, move,
@@ -21,6 +22,8 @@ export type ScanImage = {
   file_name: string
   content_type: 'image/jpeg' | 'image/png' | 'application/pdf'
   added_at: string
+  // The view the patient says the image shows (S7.2), or null if not labeled.
+  view: ImageView | null
 }
 
 const EXTENSION_TYPES: Record<string, ScanImage['content_type']> = {
@@ -143,6 +146,27 @@ export async function attachScanImages(
     throw new Error('Your scan images could not be attached. Please try again.')
   }
   return { attached, failed }
+}
+
+/**
+ * Label a scan image with the view it shows, or clear the label (S7.2). The
+ * label is the only thing about a scan image that can change.
+ */
+export async function labelScanImage(
+  image: Pick<ScanImage, 'id'>,
+  view: ImageView | null,
+  client: SupabaseClient | null = supabase,
+): Promise<ScanImage> {
+  const failed = new Error("We couldn't save the view. Please try again.")
+  if (!client) throw failed
+  const { data, error } = await client
+    .from('scan_images')
+    .update({ view })
+    .eq('id', image.id)
+    .select()
+    .single()
+  if (error || !data) throw failed
+  return data as ScanImage
 }
 
 /**

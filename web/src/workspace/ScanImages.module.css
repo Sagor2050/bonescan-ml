@@ -103,3 +103,51 @@
   background: var(--brand-tint);
   font-size: 0.875rem;
 }
+
+.howTo {
+  font-size: 0.9375rem;
+}
+
+/* The image being looked at is marked in words too, never by color alone
+   (NFR12). */
+.lookingAt {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 1px var(--brand);
+}
+
+.lookingAtTag {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0 0.5rem;
+  border-radius: var(--radius-control);
+  background: var(--brand-tint);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.viewMenu {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9375rem;
+}
+
+.viewMenu select {
+  margin-left: 0.25rem;
+}
+
+/* A plain frame around the image, so clicking it looks at it (S7.2). */
+.imageButton {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.turned {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+  font-size: 0.9375rem;
+}
