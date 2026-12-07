@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef } from 'react'
 import type { SavedReport } from '../workspace/reportStore.ts'
 import { useWorkspace } from '../workspace/workspaceState.ts'
 import PastedReport from './PastedReport.tsx'
+import PicturesReport from './PicturesReport.tsx'
 import styles from './ReportPane.module.css'
 
 // PDF.js is large, and pasted reports don't need it.
@@ -58,6 +59,8 @@ function ReportPane({
           <Suspense fallback={<p>Loading your report…</p>}>
             <PdfReport report={report} />
           </Suspense>
+        ) : report.source === 'pictures' ? (
+          <PicturesReport report={report} />
         ) : (
           <PastedReport report={report} />
         )}

@@ -62,6 +62,22 @@ export function ChevronRightIcon() {
   )
 }
 
+export function ChevronDownIcon() {
+  return (
+    <Icon size={14}>
+      <path d="m6 9 6 6 6-6" />
+    </Icon>
+  )
+}
+
+export function ChevronUpIcon() {
+  return (
+    <Icon size={14}>
+      <path d="m6 15 6-6 6 6" />
+    </Icon>
+  )
+}
+
 export function CheckIcon() {
   return (
     <Icon>

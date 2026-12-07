@@ -15,7 +15,10 @@ function WorkspaceLayout({ children }: { children: ReactNode }) {
   const session = useSession()
   const path = usePath()
   const inReports = path === paths.reports || path.startsWith(`${paths.reports}/`)
-  const addingReport = path === paths.addReport || path === paths.verifyFindings
+  const addingReport =
+    path === paths.addReport ||
+    path === paths.checkText ||
+    path === paths.verifyFindings
 
   return (
     <>

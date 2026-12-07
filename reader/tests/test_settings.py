@@ -19,6 +19,9 @@ def settings(monkeypatch):
         "VITE_SUPABASE_ANON_KEY",
     ):
         monkeypatch.delenv(name, raising=False)
+    # These tests are about the Supabase settings, so Tesseract counts as
+    # installed even on a machine without it.
+    monkeypatch.setattr(main.shutil, "which", lambda name: f"/usr/bin/{name}")
     return monkeypatch
 
 
@@ -66,3 +69,10 @@ def test_never_prints_a_value(settings, caplog):
     settings.setenv("VITE_SUPABASE_URL", SECRET_LOOKING)
     settings.setenv("SUPABASE_ANON_KEY", SECRET_LOOKING)
     assert SECRET_LOOKING not in start_reader(caplog)
+
+
+def test_says_when_tesseract_is_missing(settings, caplog):
+    settings.setenv("SUPABASE_URL", SECRET_LOOKING)
+    settings.setenv("SUPABASE_ANON_KEY", SECRET_LOOKING)
+    settings.setattr(main.shutil, "which", lambda name: None)
+    assert "tesseract isn't installed" in start_reader(caplog)

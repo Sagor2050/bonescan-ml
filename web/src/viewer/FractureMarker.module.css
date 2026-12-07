@@ -31,6 +31,24 @@
   stroke-dasharray: 4 3;
 }
 
+.card {
+  position: relative;
+  box-sizing: border-box;
+  width: max-content;
+  transform: translate(var(--gap), calc(-50% + var(--height)));
+  /* Smaller in a smaller view, like the model (#113). The view is the
+     container, so a narrow comparison view gets smaller cards too. */
+  font-size: clamp(0.75rem, 0.5rem + 0.75cqi, 0.875rem);
+  pointer-events: auto;
+}
+
+.card[data-flip='true'] {
+  transform: translate(
+    calc(-100% - var(--gap)),
+    calc(-50% + var(--height))
+  );
+}
+
 .label {
   display: flex;
   flex-direction: column;
@@ -38,21 +56,19 @@
   justify-content: flex-start;
   gap: 0;
   box-sizing: border-box;
-  width: max-content;
+  width: 100%;
   min-height: 0;
-  padding: 0.375rem 0.625rem;
-  transform: translate(var(--gap), calc(-50% + var(--height)));
+  /* Room on the right for the button that opens and closes the card. */
+  padding: 0.43em 2.2em 0.43em 0.71em;
   border: 1px solid #27333f;
   border-radius: 0.5rem;
   background: #ffffff;
   box-shadow: 0 4px 14px rgb(21 32 43 / 16%);
   color: var(--ink);
   font: inherit;
-  font-size: 0.875rem;
   font-weight: 400;
   line-height: 1.3;
   text-align: left;
-  pointer-events: auto;
   cursor: pointer;
 }
 
@@ -71,22 +87,43 @@
   -webkit-text-stroke: 0.5px #27333f;
 }
 
-.label[data-flip='true'] {
-  transform: translate(
-    calc(-100% - var(--gap)),
-    calc(-50% + var(--height))
-  );
+.details {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Opens and closes the card, in its top right corner (#113). */
+.toggle {
+  position: absolute;
+  top: 0.25em;
+  right: 0.25em;
+  display: grid;
+  place-items: center;
+  width: 1.75em;
+  height: 1.75em;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.toggle:hover:not(:disabled) {
+  background: var(--line);
 }
 
 .healing {
-  margin-top: 0.25rem;
-  padding-top: 0.25rem;
+  margin-top: 0.29em;
+  padding-top: 0.29em;
   border-top: 1px solid var(--line);
   font-weight: 600;
 }
 
 .label em {
-  margin-top: 0.125rem;
+  margin-top: 0.14em;
   font-style: normal;
   font-weight: 600;
 }

@@ -11,8 +11,9 @@ It takes about 10 minutes. The steps marked **You** can't be done by an agent.
 
 - **You:** ask Sagor for the project URL and the anon key. Get them in a direct
   message, not in a shared channel.
-- You need [Node 24](https://nodejs.org/) and
-  [Python 3.11](https://www.python.org/downloads/).
+- You need [Node 24](https://nodejs.org/),
+  [Python 3.11](https://www.python.org/downloads/), and Tesseract, which reads
+  reports added as pictures (on a Mac, `brew install tesseract`).
 - On Windows, run every command in Git Bash, and use `.venv/Scripts/` in place
   of `.venv/bin/`.
 

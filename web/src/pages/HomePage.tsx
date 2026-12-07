@@ -52,13 +52,19 @@ function HomePage() {
   return (
     <>
       <TopBar brandHref={paths.home}>
-        <a className="nav-button" href="#about">
-          About
-        </a>
-        <Link className="nav-button" href={paths.signIn}>
-          Sign in
-        </Link>
-      </TopBar>
+  <a
+    className={`nav-button ${styles.aboutLink}`}
+    href="#about"
+  >
+    About
+  </a>
+  <Link
+    className={`nav-button ${styles.desktopSignIn}`}
+    href={paths.signIn}
+  >
+    Sign in
+  </Link>
+</TopBar>
 
       <main>
         <section className={styles.hero}>

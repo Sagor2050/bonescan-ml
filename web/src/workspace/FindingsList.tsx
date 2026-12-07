@@ -1,13 +1,17 @@
+import ExplainedText from '../glossary/ExplainedText.tsx'
 import { ChevronLeftIcon, ChevronRightIcon } from '../ui/icons.tsx'
 import { useBones } from '../viewer/bones.ts'
 import { findingSummary } from './findingSummary.ts'
 import styles from './FindingsList.module.css'
+import { healingGroups } from './healingStatus.ts'
 import type { SavedFinding } from './reportStore.ts'
 import { steppedFinding, useWorkspace } from './workspaceState.ts'
 
 // The report's findings, listed while the model is in view (S3.3). Choosing one
 // selects it, and the skeleton follows the selection. Each row stays short until
 // it's chosen, so a long report's list can still be taken in at a glance.
+// The report's own words sit beside the row's button, not in it, so each listed
+// word can open its explanation without leaving the model (S9.1).
 function FindingsList({
   findings,
   showHeading = true,
@@ -66,11 +70,21 @@ function FindingsList({
             const summary = findingSummary(finding, bones)
             const selected = finding.id === selectedFindingId
             const showDetails = selected || findings.length === 1
+            const healing = healingGroups(finding.healing_words)
+            const detailsId = `finding-words-${finding.id}`
+            const hasDetails =
+              (showDetails && (summary.parts || summary.reportWords)) ||
+              healing.length > 0 ||
+              summary.reportSentence
             return (
-              <li key={finding.id}>
+              <li
+                key={finding.id}
+                className={selected ? styles.selected : undefined}
+              >
                 <button
                   className={styles.finding}
                   aria-pressed={selected}
+                  aria-describedby={hasDetails ? detailsId : undefined}
                   onClick={() => selectFinding(finding.id)}
                 >
                   {summary.boneName && <strong>{summary.boneName}</strong>}
@@ -94,31 +108,41 @@ function FindingsList({
                     {summary.title}
                     {summary.sideLabel && ` · ${summary.sideLabel}`}
                   </span>
-                  {showDetails && summary.parts && (
-                    <span className={styles.detail}>
-                      Part: {summary.parts}
-                    </span>
-                  )}
-                  {showDetails && summary.reportWords && (
-                    <span className={styles.detail}>
-                      Report says: {summary.reportWords}
-                    </span>
-                  )}
-                  {summary.healing.map((line) => (
-                    <span key={line} className={styles.healing}>
-                      {line}
-                    </span>
-                  ))}
-                  {summary.reportSentence && (
-                    <span className={styles.detail}>
-                      Report says: “{summary.reportSentence}”
-                    </span>
-                  )}
                   {summary.noMarkerReason && (
                     <em>{summary.noMarkerReason}</em>
                   )}
                   {summary.enteredByPatient && <em>Entered by you</em>}
                 </button>
+                {hasDetails && (
+                  <div id={detailsId} className={styles.words}>
+                    {showDetails && summary.parts && (
+                      <span className={styles.detail}>
+                        Part: <ExplainedText text={summary.parts} />
+                      </span>
+                    )}
+                    {showDetails && summary.reportWords && (
+                      <span className={styles.detail}>
+                        Report says: <ExplainedText text={summary.reportWords} />
+                      </span>
+                    )}
+                    {healing.map(({ label, words }) => (
+                      <span key={label} className={styles.healing}>
+                        {label}:{' '}
+                        {words.map((word, index) => (
+                          <span key={index}>
+                            {index > 0 && ', '}“<ExplainedText text={word} />”
+                          </span>
+                        ))}
+                      </span>
+                    ))}
+                    {summary.reportSentence && (
+                      <span className={styles.detail}>
+                        Report says: “
+                        <ExplainedText text={summary.reportSentence} />”
+                      </span>
+                    )}
+                  </div>
+                )}
               </li>
             )
           })}

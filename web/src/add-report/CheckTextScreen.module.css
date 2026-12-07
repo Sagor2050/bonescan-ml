@@ -1,0 +1,92 @@
+.screen {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 2.5rem 1.5rem 3rem;
+}
+
+.screen h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+}
+
+.lead {
+  max-width: 46rem;
+  margin: 0 0 1.5rem;
+  color: var(--ink-soft);
+}
+
+.pages {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each picture beside the text read from it, so they're easy to compare. */
+.page {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.picture {
+  max-height: 36rem;
+  overflow: auto;
+  border-radius: var(--radius-control);
+  background: var(--surface-sunken);
+}
+
+.picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.picture p {
+  margin: 0;
+  padding: 1rem;
+}
+
+.text {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 0.375rem;
+  font-size: 0.875rem;
+  font-weight: 550;
+}
+
+.text textarea {
+  width: 100%;
+  min-height: 20rem;
+  font-family: inherit;
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.actions p {
+  margin: 0 0 1rem;
+  color: var(--ink-soft);
+}
+
+.buttons {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.actions .problem {
+  padding: 0.75rem 1rem;
+  border-left: 4px solid var(--danger);
+  border-radius: 0.25rem;
+  background: var(--danger-tint);
+  color: var(--ink);
+}
