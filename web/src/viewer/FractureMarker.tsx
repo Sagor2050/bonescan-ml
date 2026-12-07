@@ -46,6 +46,8 @@ type FractureMarkerProps = {
   bone: Object3D
   selected: boolean
   onSelect: (findingId: string) => void
+  // Marks a finding the patient entered or changed.
+  enteredByLabel: string
   // Whether the card shows everything, or only its shape and title (#113).
   open: boolean
   onToggle: (findingId: string, open: boolean) => void
@@ -60,6 +62,7 @@ function FractureMarker({
   bone,
   selected,
   onSelect,
+  enteredByLabel,
   open,
   onToggle,
   labels,
@@ -234,7 +237,7 @@ function FractureMarker({
                   {line}
                 </span>
               ))}
-              {marker.enteredByPatient && <em>Entered by you</em>}
+              {marker.enteredByPatient && <em>{enteredByLabel}</em>}
             </span>
           </button>
           <button

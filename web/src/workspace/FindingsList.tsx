@@ -2,6 +2,7 @@ import ExplainedText from '../glossary/ExplainedText.tsx'
 import { ChevronLeftIcon, ChevronRightIcon } from '../ui/icons.tsx'
 import { useBones } from '../viewer/bones.ts'
 import { findingSummary } from './findingSummary.ts'
+import { useWording } from './readOnly.ts'
 import styles from './FindingsList.module.css'
 import { healingGroups } from './healingStatus.ts'
 import type { SavedFinding } from './reportStore.ts'
@@ -20,6 +21,7 @@ function FindingsList({
   showHeading?: boolean
 }) {
   const bones = useBones()
+  const wording = useWording()
   const { selectedFindingId, selectFinding } = useWorkspace()
   const ids = findings.map((finding) => finding.id)
   const previous = steppedFinding(ids, selectedFindingId, -1)
@@ -67,7 +69,7 @@ function FindingsList({
       ) : (
         <ol>
           {findings.map((finding) => {
-            const summary = findingSummary(finding, bones)
+            const summary = findingSummary(finding, bones, wording)
             const selected = finding.id === selectedFindingId
             const showDetails = selected || findings.length === 1
             const healing = healingGroups(finding.healing_words)
@@ -111,7 +113,7 @@ function FindingsList({
                   {summary.noMarkerReason && (
                     <em>{summary.noMarkerReason}</em>
                   )}
-                  {summary.enteredByPatient && <em>Entered by you</em>}
+                  {summary.enteredByPatient && <em>{wording.enteredByPatient}</em>}
                 </button>
                 {hasDetails && (
                   <div id={detailsId} className={styles.words}>
@@ -149,9 +151,7 @@ function FindingsList({
         </ol>
       )}
 
-      <p className={styles.careTeam}>
-        Questions about what this means? Ask your care team.
-      </p>
+      <p className={styles.careTeam}>{wording.careTeam}</p>
     </section>
   )
 }

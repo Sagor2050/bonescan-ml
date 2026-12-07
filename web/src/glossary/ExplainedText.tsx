@@ -11,6 +11,7 @@ import {
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
+import { useWording } from '../workspace/readOnly.ts'
 import styles from './Glossary.module.css'
 import { termPieces, useGlossary, type Explanation } from './glossary.ts'
 
@@ -47,6 +48,8 @@ function TermPopover({
   onClose: (returnFocus: boolean) => void
 }) {
   const boxRef = useRef<HTMLDivElement>(null)
+  // A shared page speaks about the patient, not to them (S10.3).
+  const wording = useWording()
 
   // Placed before it's first drawn, and follows the term while the page or a
   // pane scrolls. It's never hidden while being measured, because a hidden box
@@ -139,9 +142,7 @@ function TermPopover({
       <p id={`${id}-meaning`} className={styles.meaning}>
         {explanation.explanation}
       </p>
-      <p className={styles.careTeam}>
-        Questions about what this means? Ask your care team.
-      </p>
+      <p className={styles.careTeam}>{wording.careTeam}</p>
     </div>
   )
 }

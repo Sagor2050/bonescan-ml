@@ -16,6 +16,7 @@ import DeleteReport from './DeleteReport.tsx'
 import { formatExamDate } from './examDate.ts'
 import FindingsList from './FindingsList.tsx'
 import { imageTurnMarker, type TurnedTo } from './imageViews.ts'
+import { useReadOnly, useWording } from './readOnly.ts'
 import styles from './ReportScreen.module.css'
 import type { SavedFinding, SavedReport } from './reportStore.ts'
 import ScanImages from './ScanImages.tsx'
@@ -28,6 +29,9 @@ const SkeletonViewer = lazy(() => import('../viewer/SkeletonViewer.tsx'))
 
 type Tab = 'report' | 'findings' | 'scans'
 const TABS: Tab[] = ['report', 'findings', 'scans']
+// Someone a report was shared with sees no scan images: they aren't part of a
+// share, and the tab is where images are added (S10.3).
+const READ_ONLY_TABS: Tab[] = ['report', 'findings']
 const PANEL_ID = 'beside-the-skeleton'
 
 // The report starts beside the model (S4.1). If the skeleton can't show everything
@@ -42,25 +46,31 @@ function firstTab(findings: SavedFinding[]): Tab {
 // The panel beside the model holds the report, the findings, or the scan images
 // (S7.1), and the model takes the rest of the width (Plan A.5). The panel can be
 // hidden so the model has the whole width (S4.1). Everything stays mounted, so
-// the place in the report isn't lost when switching or hiding.
-function ReportWorkspace({
+// the place in the report isn't lost when switching or hiding. The shared page
+// gives it only the report, so it keeps its own tab, and the panel stays shown.
+export function ReportWorkspace({
   report,
   chosenTab,
   setTab,
-  panelShown,
+  panelShown = true,
 }: {
   report: SavedReport
-  chosenTab: Tab | null
-  setTab: (tab: Tab) => void
-  panelShown: boolean
+  chosenTab?: Tab | null
+  setTab?: (tab: Tab) => void
+  panelShown?: boolean
 }) {
-  const tab = chosenTab ?? firstTab(report.findings)
+  const readOnly = useReadOnly()
+  const wording = useWording()
+  const tabs = readOnly ? READ_ONLY_TABS : TABS
+  const [ownTab, setOwnTab] = useState<Tab | null>(null)
+  const chooseTab = setTab ?? setOwnTab
+  const tab = (setTab ? chosenTab : ownTab) ?? firstTab(report.findings)
   const buttons = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
   const scans = useScanImages(report)
   const bones = useBones()
   const markers = useMemo(
-    () => markersFor(report.findings, bones),
-    [report.findings, bones],
+    () => markersFor(report.findings, bones, wording),
+    [report.findings, bones, wording],
   )
   const { selectedFindingId } = useWorkspace()
   const [imageTurn, setImageTurn] = useState<ImageTurn | null>(null)
@@ -79,7 +89,7 @@ function ReportWorkspace({
   }
 
   const labels: Record<Tab, string> = {
-    report: 'Your original report',
+    report: wording.originalReport,
     findings: `Findings (${report.findings.length})`,
     scans:
       scans.state.status === 'ready'
@@ -91,8 +101,8 @@ function ReportWorkspace({
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
     event.preventDefault()
     const by = event.key === 'ArrowRight' ? 1 : -1
-    const next = TABS[(TABS.indexOf(tab) + by + TABS.length) % TABS.length]
-    setTab(next)
+    const next = tabs[(tabs.indexOf(tab) + by + tabs.length) % tabs.length]
+    chooseTab(next)
     buttons.current[next]?.focus()
   }
 
@@ -107,7 +117,7 @@ function ReportWorkspace({
           aria-label="Beside the skeleton"
           onKeyDown={handleKey}
         >
-          {TABS.map((name) => (
+          {tabs.map((name) => (
             <button
               key={name}
               ref={(button) => {
@@ -120,7 +130,7 @@ function ReportWorkspace({
               aria-selected={tab === name}
               aria-controls={`panel-${name}`}
               tabIndex={tab === name ? 0 : -1}
-              onClick={() => setTab(name)}
+              onClick={() => chooseTab(name)}
             >
               <span className={styles.tabName}>{labels[name]}</span>
               {/* Unseen, in bold: holds the room the name takes when the tab
@@ -152,20 +162,22 @@ function ReportWorkspace({
         >
           <FindingsList findings={report.findings} showHeading={false} />
         </div>
-        <div
-          id="panel-scans"
-          className={styles.tabPanel}
-          role="tabpanel"
-          aria-labelledby="tab-scans"
-          hidden={tab !== 'scans'}
-        >
-          <ScanImages
-            report={report}
-            state={scans.state}
-            setImages={scans.setImages}
-            turnModel={turnModel}
-          />
-        </div>
+        {!readOnly && (
+          <div
+            id="panel-scans"
+            className={styles.tabPanel}
+            role="tabpanel"
+            aria-labelledby="tab-scans"
+            hidden={tab !== 'scans'}
+          >
+            <ScanImages
+              report={report}
+              state={scans.state}
+              setImages={scans.setImages}
+              turnModel={turnModel}
+            />
+          </div>
+        )}
       </div>
       <SkeletonViewer markers={markers} imageTurn={imageTurn} />
     </div>

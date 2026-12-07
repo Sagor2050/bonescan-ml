@@ -1,5 +1,5 @@
-// Where each screen lives. The screens are the six in Plan Appendix A, plus the
-// Account page that their header links to.
+// Where each screen lives. The screens are the six in Plan Appendix A, the
+// Account page that their header links to, and the page a share link opens.
 export const paths = {
   home: '/', // A.1
   signIn: '/sign-in', // A.2
@@ -14,6 +14,7 @@ export const paths = {
   account: '/account',
   shareReports: '/share', // S10.1
   sharedLinks: '/account/shared-links', // S10.1
+  shared: '/s/:token', // S10.3
 } as const
 
 export function reportPath(reportId: string) {

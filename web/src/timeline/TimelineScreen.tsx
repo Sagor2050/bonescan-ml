@@ -6,7 +6,9 @@ import { boneLabel, useBones, type Bone } from '../viewer/bones.ts'
 import { markersFor } from '../viewer/markers.ts'
 import { formatExamDate } from '../workspace/examDate.ts'
 import FindingsList from '../workspace/FindingsList.tsx'
+import { useReadOnly, useWording } from '../workspace/readOnly.ts'
 import type { SavedReport } from '../workspace/reportStore.ts'
+import UnconfirmedBadge from '../workspace/UnconfirmedBadge.tsx'
 import { useReports } from '../workspace/useReports.ts'
 import { useWorkspace } from '../workspace/workspaceState.ts'
 import { comparedReports, comparisonMarkers, type Comparison } from './comparison.ts'
@@ -51,6 +53,7 @@ function ReportHistory({
               <strong>
                 {formatExamDate(report.exam_date)}
                 {tag && <span className={styles.tag}>{tag}</span>}
+                <UnconfirmedBadge report={report} />
               </strong>
               <span className={styles.bones}>
                 {names.length > 0 ? names.join(', ') : 'No bones listed'}
@@ -122,14 +125,21 @@ function OrderSwitch({
   )
 }
 
-function Timeline({
+// Opening a report shows it beside the original. For a shared report that
+// stays on the shared page, so onOpenReport is given and the patient's own
+// report screen is never linked.
+export function Timeline({
   reports,
   heading,
+  onOpenReport,
 }: {
   reports: SavedReport[]
   heading: ReactNode
+  onOpenReport?: (reportId: string) => void
 }) {
   const bones = useBones()
+  const readOnly = useReadOnly()
+  const wording = useWording()
   const [order, setOrder] = useState<Order>('date')
   // Kept while switching, so going to By date and back keeps the bone (S7.3).
   const [chosenBone, setChosenBone] = useState<Bone | null>(null)
@@ -163,16 +173,18 @@ function Timeline({
       byBone
         ? allReportMarkers(reports, bones)
         : comparison
-          ? comparisonMarkers(comparison, bones)
-          : markersFor(shown.findings, bones),
-    [byBone, reports, comparison, shown, bones],
+          ? comparisonMarkers(comparison, bones, wording)
+          : markersFor(shown.findings, bones, wording),
+    [byBone, reports, comparison, shown, bones, wording],
   )
 
   return (
     <div className={styles.layout}>
       <div className={styles.panel}>
         {heading}
-        <OrderSwitch order={order} onChange={setOrder} />
+        {/* A shared page shows reports by date only. Reports by bone link to
+            the patient's own report screens. */}
+        {!readOnly && <OrderSwitch order={order} onChange={setOrder} />}
         {byBone ? (
           <ReportsByBone
             reports={reports}
@@ -195,10 +207,19 @@ function Timeline({
                 >
                   Compare reports
                 </button>
-                {!comparePartner && <p>Add another report to compare.</p>}
-                <Link className={`btn ${styles.share}`} href={paths.shareReports}>
-                  Share reports
-                </Link>
+                {!comparePartner && (
+                  <p>
+                    {readOnly
+                      ? 'Only one report was shared.'
+                      : 'Add another report to compare.'}
+                  </p>
+                )}
+                {/* Sharing is the patient's own action, never the viewer's (S10.3). */}
+                {!readOnly && (
+                  <Link className={`btn ${styles.share}`} href={paths.shareReports}>
+                    Share reports
+                  </Link>
+                )}
               </div>
             )}
             <div className={styles.findings}>
@@ -254,6 +275,7 @@ function Timeline({
         ) : (
           <div className={styles.shownHeading}>
             <h2>{formatExamDate(shown.exam_date)}</h2>
+            <UnconfirmedBadge report={shown} />
             <span className={styles.position}>
               Report {shownIndex + 1} of {reports.length}
             </span>
@@ -267,12 +289,21 @@ function Timeline({
                 <ChevronRightIcon />
               </button>
             </div>
-            <Link
-              className={`btn ${styles.open}`}
-              href={reportPath(shown.id)}
-            >
-              Open with the original report
-            </Link>
+            {onOpenReport ? (
+              <button
+                className={`btn ${styles.open}`}
+                onClick={() => onOpenReport(shown.id)}
+              >
+                Open with the original report
+              </button>
+            ) : (
+              <Link
+                className={`btn ${styles.open}`}
+                href={reportPath(shown.id)}
+              >
+                Open with the original report
+              </Link>
+            )}
           </div>
         )}
         {/* One skeleton for both reports, so they are always seen from the same

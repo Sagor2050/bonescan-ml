@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react'
 import { MinusIcon, PlusIcon } from '../ui/icons.tsx'
+import { useWording } from '../workspace/readOnly.ts'
 import type { SavedReport } from '../workspace/reportStore.ts'
 import { useWorkspace } from '../workspace/workspaceState.ts'
 import PastedReport from './PastedReport.tsx'
@@ -40,6 +41,7 @@ function ReportPane({
   visible?: boolean
 }) {
   const { selectedFindingId, selectionCount } = useWorkspace()
+  const wording = useWording()
   const pageRef = useRef<HTMLDivElement>(null)
   const [zoom, setZoom] = useState(FIT_TO_PANE)
   // Where the middle of the view was in the report, as a share of its size,
@@ -95,7 +97,7 @@ function ReportPane({
       tabIndex={0}
     >
       {isPdf ? (
-        <Suspense fallback={<p>Loading your report…</p>}>
+        <Suspense fallback={<p>Loading the report…</p>}>
           <PdfReport report={report} zoom={zoom} />
         </Suspense>
       ) : report.source === 'pictures' ? (
@@ -107,10 +109,11 @@ function ReportPane({
   )
 
   return (
-    <section className={styles.pane} aria-label="Your original report">
+    <section className={styles.pane} aria-label={wording.originalReport}>
       {enteredWithNoWording && (
         <p className={styles.note}>
-          Entered by you. This finding has no wording in the report.
+          {wording.enteredByPatient}. This finding has no wording in the
+          report.
         </p>
       )}
       {isPdf ? (
@@ -149,9 +152,7 @@ function ReportPane({
       ) : (
         document
       )}
-      <p className={styles.careTeam}>
-        Questions about what this means? Ask your care team.
-      </p>
+      <p className={styles.careTeam}>{wording.careTeam}</p>
     </section>
   )
 }

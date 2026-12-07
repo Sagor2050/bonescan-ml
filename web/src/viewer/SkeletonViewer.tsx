@@ -36,6 +36,7 @@ import {
   ResetViewIcon,
 } from '../ui/icons.tsx'
 import ModelCredit from '../ui/ModelCredit.tsx'
+import { useWording, type Wording } from '../workspace/readOnly.ts'
 import { useWorkspace } from '../workspace/workspaceState.ts'
 import { boneLabel, useBones, type Bone } from './bones.ts'
 import {
@@ -47,6 +48,7 @@ import {
   nearestAzimuth,
   START_POSITION,
   START_TARGET,
+  viewLabel,
   VIEWS,
   ZOOM_STEP,
   type ImageTurn,
@@ -207,6 +209,7 @@ function Skeleton({
   selectedFindingId,
   selectionCount,
   shownAloneId,
+  wording,
   imageTurn,
   selectedBoneId,
   onSelectBone,
@@ -218,6 +221,7 @@ function Skeleton({
   selectedFindingId: string | null
   selectionCount: number
   shownAloneId: string | null
+  wording: Wording
   imageTurn: ImageTurn | null
   selectedBoneId: string | null
   onSelectBone: (bone: Bone | null) => void
@@ -368,6 +372,7 @@ function Skeleton({
             bone={bone}
             selected={marker.findingId === selectedFindingId}
             onSelect={onSelectFinding}
+            enteredByLabel={wording.enteredByPatient}
             open={open.has(marker.findingId)}
             onToggle={(findingId, opening) =>
               setCardChoices((choices) =>
@@ -413,6 +418,7 @@ function SkeletonViewer({
   onMarkerClick?: (findingId: string) => void
 }) {
   const bones = useBones()
+  const wording = useWording()
   const { selectedFindingId, selectionCount, selectFinding, clearSelection } =
     useWorkspace()
   const controlsRef = useRef<CameraControls | null>(null)
@@ -474,7 +480,7 @@ function SkeletonViewer({
         <p className={styles.notice}>
           <InfoIcon />
           <span>
-            This is a standard adult skeleton, not a model of your own bones.
+            This is a standard adult skeleton, not a model of {wording.ownBones}.
           </span>
         </p>
         <ViewerErrorBoundary
@@ -509,6 +515,7 @@ function SkeletonViewer({
                 selectedFindingId={selectedFindingId}
                 selectionCount={selectionCount}
                 shownAloneId={shownAloneId}
+                wording={wording}
                 imageTurn={imageTurn}
                 selectedBoneId={selectedBone?.id ?? null}
                 onSelectBone={(bone) => {
@@ -539,7 +546,7 @@ function SkeletonViewer({
         <div className={styles.views} role="group" aria-label="Views">
           {VIEWS.map((view) => (
             <button key={view.name} onClick={() => goToView(view.azimuth)}>
-              {view.label}
+              {viewLabel(view.name, wording.owner)}
             </button>
           ))}
         </div>
@@ -574,7 +581,7 @@ function SkeletonViewer({
                 <CrossIcon />
               </button>
               <strong>
-                Your {selectedBone.side} {boneLabel(selectedBone)}
+                {wording.owner} {selectedBone.side} {boneLabel(selectedBone)}
               </strong>
             </p>
           )}
