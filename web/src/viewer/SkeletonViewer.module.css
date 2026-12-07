@@ -9,6 +9,8 @@
 
 .stage {
   position: relative;
+  /* The fracture cards on the model size themselves to it (#113). */
+  container-type: inline-size;
   flex: 1;
   min-height: 18rem;
   overflow: hidden;
@@ -92,9 +94,18 @@
   max-width: calc(50% - 12rem);
 }
 
+/* Too narrow to fit beside the views, so it sits above them, clear of the
+   zoom buttons in the corner. */
+@container (width < 52rem) {
+  .selection {
+    bottom: 3.5rem;
+    max-width: calc(100% - 4.5rem);
+  }
+}
+
 .selected {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: 1fr auto;
   align-items: center;
   column-gap: 0.5rem;
   row-gap: 0.125rem;
@@ -105,27 +116,32 @@
   background: var(--brand-tint);
   box-shadow: var(--shadow-small), 0 2px 10px rgb(21 32 43 / 12%);
   color: var(--brand-dark);
-  font-size: 0.9375rem;
+  /* Smaller in a smaller view, like the fracture cards (#113). */
+  font-size: clamp(0.8125rem, 0.5rem + 0.75cqi, 0.9375rem);
   line-height: 1.25;
 }
 
 .selected strong {
+  grid-column: 1 / -1;
+  padding-right: 0.375rem;
   font-weight: 700;
 }
 
 .selectedTag {
-  flex-basis: 100%;
   color: var(--ink-soft);
-  font-size: 0.6875rem;
+  font-size: 0.73em;
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 
 .clear {
-  min-height: 1.625rem;
-  padding: 0 0.5rem;
-  font-size: 0.8125rem;
+  width: 1.75em;
+  min-height: 1.75em;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--brand-dark);
 }
 
 /* Zoom sits in the corner, as on a map. */
