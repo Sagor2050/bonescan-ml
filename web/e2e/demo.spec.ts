@@ -94,3 +94,17 @@ test('the demo holds one report at a time', async ({ page }) => {
   await page.getByRole('button', { name: 'Delete it and add another' }).click()
   await expect(page.getByRole('button', { name: 'Read my report' })).toBeVisible()
 })
+
+test('the homepage opens the demo, saying how long its report is kept', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(
+    page.getByText("One report, no account. It's deleted within 24 hours."),
+  ).toBeVisible()
+  await page.getByRole('link', { name: 'Try a quick demo' }).click()
+  await expect(page).toHaveURL('/demo')
+  await expect(demoBar(page)).toContainText(
+    'Your report is deleted within 24 hours.',
+  )
+})

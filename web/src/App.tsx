@@ -120,7 +120,8 @@ const routes: Route[] = [
     path: paths.shared,
     render: ({ token }) => <SharedReportsScreen key={token} token={token} />,
   },
-  // The quick demo (S11.1): no sign-in, and nothing is saved.
+  // The quick demo (S11.1): no account, and the report is kept at most 24
+  // hours unless it moves into one (S11.2).
   {
     path: paths.demo,
     render: () => (

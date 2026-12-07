@@ -189,8 +189,8 @@ export function ReportWorkspace({
 
 // The original report, the model, and the findings for one report (Plan A.5).
 // Keyed by the report, so the chosen tab and a hidden panel start fresh for each.
-// In the quick demo (S11.1), the report is only in memory, so there's nothing
-// to go back to, change, or delete: the demo's own bar ends it.
+// In the quick demo (S11.1), the guest's one report has no list to go back to,
+// and isn't changed or deleted here: the demo's own bar ends it.
 function ReportScreen({
   reportId,
   demo = false,

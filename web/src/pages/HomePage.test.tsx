@@ -40,6 +40,17 @@ test('shows the heading and both ways to get started', () => {
   expect(screen.getAllByRole('link', { name: 'Sign in' })).toHaveLength(2)
 })
 
+test('offers the quick demo, and says how long its report is kept (S11.1)', () => {
+  render(<HomePage />)
+  expect(
+    screen.getByRole('link', { name: 'Try a quick demo' }).getAttribute('href'),
+  ).toBe('/demo')
+  expect(
+    screen.getByText("One report, no account. It's deleted within 24 hours."),
+  ).toBeDefined()
+  expect(screen.queryByText(/coming soon/)).toBeNull()
+})
+
 test('says the skeleton is not the patient’s own bones', () => {
   render(<HomePage />)
   expect(screen.getByText(/standard adult model/)).toBeDefined()
@@ -62,13 +73,6 @@ test('the About link goes to the section on what the app does', () => {
   expect(container.querySelector('#about h2')?.textContent).toBe(
     'What BoneScan does and does not do',
   )
-})
-
-test('offers a quick demo that is clearly not available yet', () => {
-  render(<HomePage />)
-  const demo = screen.getByRole('button', { name: /Quick demo/ })
-  expect(demo.textContent).toContain('coming soon')
-  expect((demo as HTMLButtonElement).disabled).toBe(true)
 })
 
 test('says beside the skeleton that it is not the patient’s own', () => {

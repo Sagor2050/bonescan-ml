@@ -85,9 +85,16 @@ function HomePage() {
                 Sign in
               </Link>
             </div>
-            <button className={styles.demo} disabled>
-              Quick demo (coming soon)
-            </button>
+            {/* The quick demo (S11.1). A guest is told the report's lifetime
+                before adding it, here and again on every demo screen. */}
+            <p className={styles.demo}>
+              <Link className="btn" href={paths.demo}>
+                Try a quick demo
+              </Link>
+              <span>
+                One report, no account. It's deleted within 24 hours.
+              </span>
+            </p>
           </div>
           <figure className={styles.stage}>
             <figcaption className={styles.notice}>

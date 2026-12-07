@@ -115,11 +115,6 @@ test('it stays still for people who ask for reduced motion', async ({ page }) =>
   expect((await canvas(page).screenshot()).equals(still)).toBe(true)
 })
 
-test('the quick demo button does nothing yet', async ({ page }) => {
-  await page.goto('/')
-  await expect(page.getByRole('button', { name: /Quick demo/ })).toBeDisabled()
-})
-
 for (const path of ['/', '/sign-in', '/create-account', '/reports', '/add-report']) {
   test(`${path} has the footer`, async ({ page }) => {
     await page.goto(path)
