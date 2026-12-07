@@ -17,7 +17,7 @@ export const BONES_URL = '/shared/bones.json'
 
 let catalog: Promise<Bone[]> | undefined
 
-function loadBones() {
+export function loadBones() {
   catalog ??= fetch(BONES_URL).then((response) => {
     if (!response.ok) throw new Error('The bone catalog could not be loaded.')
     return response.json() as Promise<Bone[]>

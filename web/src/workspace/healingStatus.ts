@@ -23,18 +23,23 @@ const LABELS: Record<string, string> = {
 // is rather than matched to the nearest label.
 const NO_LABEL = 'Report says'
 
-// The lines to show for a finding, each a label and the report's own words: for
-// B.2, `Healing: “interval callus formation”, “healing”`. No words, no lines.
-// A report whose words point two ways shows both, because choosing would be
-// judging how the fracture is healing.
-export function healingLines(words: string[]) {
+// The report's healing words, grouped under their labels in the order the report
+// gives them. A report whose words point two ways shows both groups, because
+// choosing would be judging how the fracture is healing.
+export function healingGroups(words: string[]) {
   const groups = new Map<string, string[]>()
   for (const word of words) {
     const label = LABELS[word.trim().toLowerCase()] ?? NO_LABEL
     groups.set(label, [...(groups.get(label) ?? []), word])
   }
-  return [...groups].map(
-    ([label, grouped]) =>
+  return [...groups].map(([label, grouped]) => ({ label, words: grouped }))
+}
+
+// The lines to show for a finding, each a label and the report's own words: for
+// B.2, `Healing: “interval callus formation”, “healing”`. No words, no lines.
+export function healingLines(words: string[]) {
+  return healingGroups(words).map(
+    ({ label, words: grouped }) =>
       `${label}: ${grouped.map((word) => `“${word}”`).join(', ')}`,
   )
 }
