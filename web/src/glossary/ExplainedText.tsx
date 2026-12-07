@@ -5,7 +5,9 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
+  type MouseEvent,
   type RefObject,
 } from 'react'
 import { createPortal } from 'react-dom'
@@ -144,55 +146,85 @@ function TermPopover({
   )
 }
 
-// A listed word, which opens its explanation by click, Enter, or Space (S9.1).
-// It acts as a button but stays inline text, so a long term can wrap.
+// A listed word, which opens its explanation by click, Enter, or Space (S9.1,
+// S9.2). Inline, it acts as a button but stays text, so a long term can wrap.
+// Given a box, it's drawn over the word instead, as on a PDF page. A word inside
+// a finding's wording also chooses that finding (onActivate), as the rest of the
+// wording does (S4.2).
 export function Term({
   word,
   explanation,
+  box,
+  onActivate,
 }: {
   word: string
   explanation: Explanation
+  box?: CSSProperties
+  onActivate?: () => void
 }) {
   const [open, setOpen] = useState(false)
-  const termRef = useRef<HTMLSpanElement>(null)
+  const termRef = useRef<HTMLElement>(null)
   const id = useId()
+  // A term can break across lines in a report. Its name reads as one line.
+  const name = word.replace(/\s+/g, ' ')
+
+  function toggle() {
+    if (!open) onActivate?.()
+    setOpen(!open)
+  }
 
   function close(returnFocus: boolean) {
     setOpen(false)
     if (returnFocus) termRef.current?.focus()
   }
 
-  function handleKey(event: KeyboardEvent) {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
+  const shared = {
+    'aria-label': `${name}: what it means`,
+    'aria-expanded': open,
+    'aria-controls': open ? id : undefined,
+    onClick: (event: MouseEvent) => {
       event.stopPropagation()
-      setOpen((was) => !was)
-    }
+      toggle()
+    },
   }
 
   return (
     <>
-      <span
-        ref={termRef}
-        className={styles.term}
-        role="button"
-        tabIndex={0}
-        aria-label={`${word}: what it means`}
-        aria-expanded={open}
-        aria-controls={open ? id : undefined}
-        onClick={(event) => {
-          event.stopPropagation()
-          setOpen((was) => !was)
-        }}
-        onKeyDown={handleKey}
-      >
-        {word}
-      </span>
+      {box ? (
+        <button
+          ref={(element) => {
+            termRef.current = element
+          }}
+          type="button"
+          className={styles.termBox}
+          style={box}
+          {...shared}
+        />
+      ) : (
+        <span
+          ref={(element) => {
+            termRef.current = element
+          }}
+          className={styles.term}
+          role="button"
+          tabIndex={0}
+          {...shared}
+          onKeyDown={(event: KeyboardEvent) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              event.stopPropagation()
+              toggle()
+            }
+          }}
+        >
+          {word}
+        </span>
+      )}
       {open &&
         createPortal(
           <TermPopover
             id={id}
-            word={word}
+            word={name}
             explanation={explanation}
             anchor={termRef}
             onClose={close}

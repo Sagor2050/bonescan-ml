@@ -63,3 +63,93 @@ test.describe('S9.1: the words in my findings', () => {
     ).toHaveCount(0)
   })
 })
+
+const reportPane = (page: Page) =>
+  page.getByRole('region', { name: 'Your original report' })
+
+test.describe('S9.2: terms in the original PDF', () => {
+  test.beforeEach(async ({ page }) => {
+    await openViewer(page, '/reports/sample-b1')
+    await expect(reportPane(page).locator('[data-page="1"]')).toHaveAttribute(
+      'data-drawn',
+      'true',
+    )
+  })
+
+  test('marks every listed term on the page, over its own words', async ({
+    page,
+  }) => {
+    const terms = reportPane(page).getByRole('button', {
+      name: /: what it means$/,
+    })
+    await expect(terms).toHaveCount(14)
+    // The reader's highlight for the B.1 wording and PDF.js's own text
+    // positions agree on where "angulation" is.
+    const term = await reportPane(page)
+      .getByRole('button', { name: 'angulation: what it means' })
+      .boundingBox()
+    const highlights = await reportPane(page)
+      .getByRole('button', { name: /Show on the model: There is a transverse/ })
+      .evaluateAll((boxes) =>
+        boxes.map((box) => {
+          const { x, y, width, height } = box.getBoundingClientRect()
+          return { x, y, width, height }
+        }),
+      )
+    if (!term) throw new Error('Missing a box')
+    const middle = { x: term.x + term.width / 2, y: term.y + term.height / 2 }
+    expect(
+      highlights.some(
+        (box) =>
+          middle.x >= box.x &&
+          middle.x <= box.x + box.width &&
+          middle.y >= box.y &&
+          middle.y <= box.y + box.height,
+      ),
+    ).toBe(true)
+  })
+
+  test('a term outside the wording explains itself and chooses nothing', async ({
+    page,
+  }) => {
+    await reportPane(page)
+      .getByRole('button', { name: 'ulna: what it means' })
+      .click()
+    await expect(page.getByRole('dialog', { name: 'ulna' })).toContainText(
+      'Refers to the forearm bone, little-finger side, or a part of it.',
+    )
+    await expect(
+      reportPane(page).getByRole('button', { pressed: true }),
+    ).toHaveCount(0)
+  })
+
+  test('a term inside the wording explains itself and chooses its finding', async ({
+    page,
+  }) => {
+    await reportPane(page)
+      .getByRole('button', { name: 'angulation: what it means' })
+      .click()
+    await expect(page.getByRole('dialog', { name: 'angulation' })).toBeVisible()
+    await expect(
+      reportPane(page)
+        .getByRole('button', { name: /Show on the model: There is a transverse/ })
+        .first(),
+    ).toHaveAttribute('aria-pressed', 'true')
+  })
+})
+
+test('S9.2: a term in pasted text opens its explanation without leaving the report', async ({
+  page,
+}) => {
+  await openViewer(page, '/reports/sample-b2-pasted')
+  await reportPane(page)
+    .getByRole('button', { name: 'callus formation: what it means' })
+    .click()
+  await expect(
+    page.getByRole('dialog', { name: 'callus formation' }),
+  ).toContainText('New bone that forms around a break to repair it.')
+  await expect(reportPane(page)).toBeVisible()
+  await expect(
+    reportPane(page).getByRole('button', { name: /^Again seen is/ }),
+  ).toHaveAttribute('aria-pressed', 'true')
+})

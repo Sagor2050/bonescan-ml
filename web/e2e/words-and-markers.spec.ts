@@ -67,7 +67,9 @@ test.describe('the B.1 PDF', () => {
     const wording = reportPane(page).getByRole('button', {
       name: /Mildly angulated/,
     })
-    await wording.click()
+    // On "Mildly". The middle of the wording is "distal", a term with its own
+    // explanation drawn over it (S9.2).
+    await wording.click({ position: { x: 4, y: 4 } })
     await expect(wording).toHaveAttribute('aria-pressed', 'true')
     await expectCentered(page, findingId)
     await openFindingsTab(page)
