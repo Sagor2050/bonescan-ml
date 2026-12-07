@@ -98,13 +98,7 @@ function ReportWorkspace({
 
   return (
     <div
-      className={
-        !panelShown
-          ? styles.modelOnly
-          : tab === 'findings'
-            ? styles.withFindings
-            : styles.withReport
-      }
+      className={`${styles.layout} ${panelShown ? '' : styles.modelOnly}`}
     >
       <div id={PANEL_ID} className={styles.panel} hidden={!panelShown}>
         <div
@@ -128,7 +122,12 @@ function ReportWorkspace({
               tabIndex={tab === name ? 0 : -1}
               onClick={() => setTab(name)}
             >
-              {labels[name]}
+              <span className={styles.tabName}>{labels[name]}</span>
+              {/* Unseen, in bold: holds the room the name takes when the tab
+                  is chosen, so choosing one doesn't change the width. */}
+              <span className={styles.tabRoom} aria-hidden="true">
+                {labels[name]}
+              </span>
             </button>
           ))}
         </div>

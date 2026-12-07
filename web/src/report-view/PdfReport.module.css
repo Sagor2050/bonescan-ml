@@ -2,11 +2,17 @@
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
+  box-sizing: border-box;
+  /* As wide as the widest page, so a page made bigger than the pane can be
+     scrolled across rather than cut off (#115). */
+  width: max-content;
+  min-width: 100%;
   padding: 0.625rem;
 }
 
 .page {
   position: relative;
+  flex: none;
   align-self: center;
   border-radius: 0.25rem;
   line-height: 0;
@@ -14,10 +20,16 @@
   box-shadow: var(--shadow-small), 0 0 0 1px var(--line);
 }
 
+.page canvas {
+  width: 100%;
+  height: 100%;
+}
+
 .message {
   margin: 0;
   padding: 3rem 1rem;
-  color: var(--ink-soft);
+  /* On the dark gray around the pages. */
+  color: #f1f3f4;
   text-align: center;
 }
 

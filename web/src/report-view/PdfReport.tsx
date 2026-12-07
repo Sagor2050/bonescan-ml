@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react'
 import { loadReportPdf, type SavedReport } from '../workspace/reportStore.ts'
 import { useWorkspace } from '../workspace/workspaceState.ts'
 import { pageHighlights, type PageHighlight } from './highlights.ts'
+import { FIT_TO_PANE } from './reportZoom.ts'
 import styles from './PdfReport.module.css'
 
 GlobalWorkerOptions.workerSrc = workerUrl
@@ -15,21 +16,27 @@ GlobalWorkerOptions.workerSrc = workerUrl
 // Space between a page and the edges of the pane.
 const PAGE_MARGIN = 10
 
+type PageSize = { width: number; height: number }
+
 function PdfPage({
   pdf,
   pageNumber,
-  width,
+  size,
+  scale,
   highlights,
 }: {
   pdf: PDFDocumentProxy
   pageNumber: number
-  width: number
+  // The page's own size, before scaling.
+  size: PageSize
+  scale: number
   highlights: PageHighlight[]
 }) {
   const { selectedFindingId, selectFinding } = useWorkspace()
   const canvasRef = useRef<HTMLCanvasElement>(null)
-  const [drawn, setDrawn] = useState(false)
-  const [scale, setScale] = useState<number | null>(null)
+  // The size the page was last drawn at, so it counts as drawn only once the
+  // drawing at this size is done.
+  const [drawnScale, setDrawnScale] = useState<number | null>(null)
 
   useEffect(() => {
     const draw: { cancelled: boolean; task?: { cancel: () => void } } = {
@@ -42,15 +49,11 @@ function PdfPage({
         const canvas = canvasRef.current
         if (draw.cancelled || !canvas) return
 
-        const nextScale = width / page.getViewport({ scale: 1 }).width
-        const viewport = page.getViewport({ scale: nextScale })
-        setScale(nextScale)
+        const viewport = page.getViewport({ scale })
         // Draws at the screen's real pixel size, so the text stays sharp.
         const pixelRatio = window.devicePixelRatio || 1
         canvas.width = Math.floor(viewport.width * pixelRatio)
         canvas.height = Math.floor(viewport.height * pixelRatio)
-        canvas.style.width = `${Math.floor(viewport.width)}px`
-        canvas.style.height = `${Math.floor(viewport.height)}px`
 
         const task = page.render({
           canvas,
@@ -60,50 +63,80 @@ function PdfPage({
         })
         draw.task = task
         return task.promise.then(() => {
-          if (!draw.cancelled) setDrawn(true)
+          if (!draw.cancelled) setDrawnScale(scale)
         })
       })
       .catch(() => {
-        // Cancelled because the pane changed size. A new draw is on its way.
+        // Cancelled because the size changed. A new draw is on its way.
       })
 
     return () => {
       draw.cancelled = true
       draw.task?.cancel()
     }
-  }, [pdf, pageNumber, width])
+  }, [pdf, pageNumber, scale])
 
+  // The page takes its new size at once, so the pane can keep the patient's
+  // place. Until the new drawing is ready, the old one stretches to fit.
   return (
-    <div className={styles.page} data-page={pageNumber} data-drawn={drawn}>
+    <div
+      className={styles.page}
+      data-page={pageNumber}
+      data-drawn={drawnScale === scale}
+      style={{
+        width: Math.floor(size.width * scale),
+        height: Math.floor(size.height * scale),
+      }}
+    >
       <canvas ref={canvasRef} role="img" aria-label={`Page ${pageNumber}`} />
-      {scale !== null &&
-        highlights.map(({ findingId, box, text }, index) => {
-          const [x0, top, x1, bottom] = box
-          return (
-            <button
-              key={index}
-              className={styles.highlight}
-              data-finding={findingId}
-              aria-label={`Show on the model: ${text}`}
-              aria-pressed={findingId === selectedFindingId}
-              style={{
-                left: x0 * scale,
-                top: top * scale,
-                width: (x1 - x0) * scale,
-                height: (bottom - top) * scale,
-              }}
-              onClick={() => selectFinding(findingId)}
-            />
-          )
-        })}
+      {highlights.map(({ findingId, box, text }, index) => {
+        const [x0, top, x1, bottom] = box
+        return (
+          <button
+            key={index}
+            className={styles.highlight}
+            data-finding={findingId}
+            aria-label={`Show on the model: ${text}`}
+            aria-pressed={findingId === selectedFindingId}
+            style={{
+              left: x0 * scale,
+              top: top * scale,
+              width: (x1 - x0) * scale,
+              height: (bottom - top) * scale,
+            }}
+            onClick={() => selectFinding(findingId)}
+          />
+        )
+      })}
     </div>
   )
 }
 
+async function pageSizes(pdf: PDFDocumentProxy) {
+  return Promise.all(
+    Array.from({ length: pdf.numPages }, async (_page, index) => {
+      const { width, height } = (await pdf.getPage(index + 1)).getViewport({
+        scale: 1,
+      })
+      return { width, height }
+    }),
+  )
+}
+
 // Shows every page with PDF.js, in a column that scrolls within the pane (S4.1).
-function PdfReport({ report }: { report: SavedReport }) {
+// `zoom` is the pages' width as a share of the pane's (#115).
+function PdfReport({
+  report,
+  zoom = FIT_TO_PANE,
+}: {
+  report: SavedReport
+  zoom?: number
+}) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const [pdf, setPdf] = useState<PDFDocumentProxy | null>(null)
+  const [pages, setPages] = useState<{
+    pdf: PDFDocumentProxy
+    sizes: PageSize[]
+  } | null>(null)
   const [failed, setFailed] = useState(false)
   const [width, setWidth] = useState(0)
 
@@ -118,8 +151,10 @@ function PdfReport({ report }: { report: SavedReport }) {
         loading.task = getDocument({ data: bytes.slice(0) })
         return loading.task.promise
       })
-      .then((document) => {
-        if (document && !cancelled) setPdf(document)
+      .then(async (document) => {
+        if (!document || cancelled) return
+        const sizes = await pageSizes(document)
+        if (!cancelled) setPages({ pdf: document, sizes })
       })
       .catch(() => {
         if (!cancelled) setFailed(true)
@@ -128,19 +163,21 @@ function PdfReport({ report }: { report: SavedReport }) {
     return () => {
       cancelled = true
       void loading.task?.destroy()
-      setPdf(null)
+      setPages(null)
     }
   }, [report])
 
+  // The pane scrolls, and the pages can be wider than it, so it's the pane's
+  // width that the pages fit to.
   useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
+    const pane = containerRef.current?.parentElement
+    if (!pane) return
     const observer = new ResizeObserver(() => {
-      const available = container.clientWidth - PAGE_MARGIN * 2
+      const available = pane.clientWidth - PAGE_MARGIN * 2
       // A hidden pane has no width. Keep the pages as they are.
       if (available > 0) setWidth(available)
     })
-    observer.observe(container)
+    observer.observe(pane)
     return () => observer.disconnect()
   }, [])
 
@@ -154,13 +191,14 @@ function PdfReport({ report }: { report: SavedReport }) {
 
   return (
     <div ref={containerRef} className={styles.pages}>
-      {pdf && width > 0
-        ? Array.from({ length: pdf.numPages }, (_page, index) => (
+      {pages && width > 0
+        ? pages.sizes.map((size, index) => (
             <PdfPage
               key={index}
-              pdf={pdf}
+              pdf={pages.pdf}
               pageNumber={index + 1}
-              width={width}
+              size={size}
+              scale={(width * zoom) / size.width}
               highlights={pageHighlights(report.findings, index + 1)}
             />
           ))
