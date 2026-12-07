@@ -2,7 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { REPORTS_BUCKET, supabase } from '../account/supabase.ts'
 import type { DraftFinding } from '../add-report/draftReport.ts'
 import { sameFracture } from '../add-report/findingEdits.ts'
-import { getDemoReport, isDemo } from '../demo/demoReport.ts'
+import {
+  demoReportFiles,
+  isDemo,
+  loadDemoReport,
+} from '../demo/demoReport.ts'
 import type { Finding } from '../findings/types.ts'
 import { removeScanImageFiles } from './scanImages.ts'
 
@@ -46,8 +50,8 @@ export function isSample(id: string) {
 // Row-level security limits these to the signed-in account's own rows (NFR8), so
 // the queries don't filter by user.
 export async function loadReport(id: string): Promise<SavedReport | null> {
-  // The quick demo's report is only in this tab's memory (S11.1).
-  if (isDemo(id)) return getDemoReport()?.report ?? null
+  // The quick demo's report, under the guest's own sign-in (S11.1).
+  if (isDemo(id)) return loadDemoReport()
   if (isSample(id)) {
     const { loadSampleReport } = await import('./sampleReports.ts')
     return loadSampleReport(id)
@@ -105,7 +109,7 @@ export async function loadReportPdf(report: SavedReport): Promise<ArrayBuffer> {
     return response.arrayBuffer()
   }
   if (isDemo(report.id)) {
-    const file = getDemoReport()?.file
+    const { file } = await demoReportFiles(report)
     if (!file) throw new Error('The report could not be loaded.')
     return file.arrayBuffer()
   }
@@ -132,7 +136,9 @@ export async function loadReportPictures(
 ): Promise<ReportPicture[]> {
   const failed = new Error('The pictures of your report could not be loaded.')
   if (isDemo(report.id)) {
-    const pictures = getDemoReport()?.pictures ?? []
+    const { pictures } = await demoReportFiles(report).catch(() => {
+      throw failed
+    })
     if (pictures.length === 0) throw failed
     return pictures.map((file, index) => ({
       page: index + 1,

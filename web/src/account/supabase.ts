@@ -10,14 +10,15 @@ export const supabase: SupabaseClient | null =
 
 /**
  * A separate client for the quick demo (S11.1). Its anonymous sign-in is kept
- * only in this tab's memory, never in the browser's storage, so it's gone when
- * the tab closes, and it never mixes with an account's sign-in.
+ * in this browser's storage under its own name, so it lasts until the guest's
+ * report is deleted or moved into an account (S11.2), even across tabs. Only
+ * this browser holds it, and it never mixes with an account's sign-in.
  */
 export function createDemoClient(): SupabaseClient | null {
   if (!url || !anonKey) return null
   return createClient(url, anonKey, {
     auth: {
-      persistSession: false,
+      persistSession: true,
       detectSessionInUrl: false,
       storageKey: 'bonescan-demo',
     },

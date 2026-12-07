@@ -11,7 +11,8 @@ are in [`migrations/`](migrations/). Run these steps once per Supabase project.
    on, and turn on **Confirm email**. Turn off every other provider, because the
    app asks for nothing but an email address and password (NFR8). On the same
    page, turn on **Allow anonymous sign-ins** for the quick demo (S11.1). A
-   guest gives nothing at all, and can't save anything (see below).
+   guest gives nothing at all, and can keep one report for at most 24 hours
+   (see step 8 and below).
 4. Under **Authentication > Emails > SMTP Settings**, add a free SMTP sender such
    as Resend. Supabase's built-in email only reaches our team, so sign-up fails
    for everyone else without this.
@@ -33,6 +34,35 @@ are in [`migrations/`](migrations/). Run these steps once per Supabase project.
    reports for someone without an account, after the database checks that the
    link is still active. The service-role key passes row-level security, so it
    lives only there: never in a local env file, never with a `VITE_` prefix.
+8. Delete the quick demo's guests within 24 hours (S11.1). A database job calls
+   `web/api/guests/clear-expired` every 5 minutes. It deletes each guest whose
+   report was added 23 hours 55 minutes ago or more, with the report's files
+   and findings. Files can only be deleted through Storage, so the job can't do
+   it in SQL alone.
+   1. Make a long random secret, for example with `openssl rand -hex 32`. In
+      the Vercel project, add it as `GUEST_CLEANUP_SECRET` for Production.
+   2. Under **Database > Extensions**, turn on `pg_cron` and `pg_net`.
+   3. In **SQL Editor**, keep the address and the secret in Vault, and start the
+      job. Put the same secret in place of `the-secret`:
+
+      ```sql
+      select vault.create_secret(
+        'https://bonescan-ml.vercel.app/api/guests/clear-expired',
+        'guest_cleanup_url');
+      select vault.create_secret('the-secret', 'guest_cleanup_secret');
+      select cron.schedule('clear-expired-guests', '*/5 * * * *', $$
+        select net.http_post(
+          url := (select decrypted_secret from vault.decrypted_secrets
+                  where name = 'guest_cleanup_url'),
+          headers := jsonb_build_object('Authorization', 'Bearer ' ||
+            (select decrypted_secret from vault.decrypted_secrets
+             where name = 'guest_cleanup_secret')),
+          timeout_milliseconds := 30000);
+      $$);
+      ```
+
+   4. After 5 minutes, check that it answers 200:
+      `select status_code, content from net._http_response order by created desc limit 3;`
 
 ## Run the app against the project
 
@@ -108,10 +138,13 @@ These still need a person, because they need an inbox:
   can't be rebuilt. Patients only read `share_links`; making, changing, and
   turning off a link go through the functions in `0006_share_links.sql`, which
   check the patient owns the link and every report on it (S10.1).
-- The quick demo (S11.1) signs a guest in anonymously, only so the reader will
-  read their report. Every rule that adds a report or a file needs a confirmed
-  email, so a guest saves nothing. The guest's empty sign-in is removed when the
-  demo ends, and `clear_old_guest_sessions` in `0007_guest_demo.sql` removes any
-  left after a day.
+- The quick demo (S11.1) signs a guest in anonymously. That sign-in stays only
+  in the browser it was made in, so only that browser reaches the guest's
+  report. A guest can save one report, with its findings and its file, and
+  nothing else: no scan images, share links, or settings (`0007_guest_demo.sql`).
+- Within 24 hours of being added, a guest's report is moved into an account or
+  deleted. If the guest creates an account or signs in, in the same browser,
+  the web app saves the report into the account and deletes the guest's copy
+  (S11.2). Otherwise the job in step 8 deletes it, or the guest ends the demo.
 - Every new table turns on row-level security and gets a test in `tests/`
   (`access.sql`, or `sharing.sql` for share links).

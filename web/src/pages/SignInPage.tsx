@@ -9,7 +9,6 @@ import AuthCard from '../account/AuthCard.tsx'
 import styles from '../account/AuthCard.module.css'
 import { cameFromFailedEmailLink } from '../account/emailLink.ts'
 import { useSession } from '../account/session.ts'
-import { endDemo } from '../demo/endDemo.ts'
 import Link from '../routing/Link.tsx'
 import { paths } from '../routing/paths.ts'
 import { navigate } from '../routing/router.ts'
@@ -51,8 +50,6 @@ function SignInPage() {
     event.preventDefault()
     return attempt(async () => {
       await signIn(email, password)
-      // Signing in ends a quick demo, and deletes its report (S11.1).
-      await endDemo()
       navigate(paths.reports, { replace: true })
     })
   }
@@ -236,7 +233,7 @@ function SignInPage() {
       <div className={styles.demo}>
         <p>
           <strong>Just want to look first?</strong> Try it with one report and
-          no account. Nothing is saved.
+          no account. The report is deleted within 24 hours.
         </p>
         <Link className="btn" href={paths.demo}>
           Try a quick demo

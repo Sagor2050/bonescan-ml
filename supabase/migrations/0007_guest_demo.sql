@@ -1,16 +1,92 @@
--- The quick demo (S11.1, #116). A guest tries the app without an account. The
--- web app signs the guest in anonymously, only so the reader will read their
--- report, and keeps the report in the browser tab's memory. Nothing of the
--- report reaches the database: every rule that adds a report or a file needs a
--- confirmed email, and a guest has no email, so a guest also owns no report to
--- add findings, scan images, or shares to.
+-- The quick demo (S11.1, #116) and keeping its report (S11.2, #127).
 --
--- What's left is the guest's empty sign-in. These remove it, and the database
--- removes anything else tied to it, such as a settings row. Supabase's
--- "Allow anonymous sign-ins" setting must be on for the demo to work.
+-- A guest tries the app without an account. The web app signs the guest in
+-- anonymously, and that sign-in is kept only in the browser it was made in, so
+-- only that browser can reach the guest's report (S11.1). A guest can save one
+-- report, with its findings and its original file, and nothing else: no scan
+-- images, no share links, no settings.
+--
+-- Within 24 hours of being added, the report is either moved into an account
+-- (S11.2: the guest creates one or signs in, in the same browser) or deleted
+-- with everything made from it (S11.1). The web app moves it. The deletion is
+-- the scheduled clean-up in supabase/README.md, which calls web/api/guests.
+--
+-- Supabase's "Allow anonymous sign-ins" setting must be on for the demo.
 
--- Ends the signed-in guest's demo by removing their sign-in. It refuses a real
--- account, which only delete_my_account removes, after a fresh sign-in (S6.3).
+-- Whether the signed-in user is a guest: an anonymous sign-in.
+create function public.is_guest()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from auth.users where id = auth.uid() and is_anonymous
+  );
+$$;
+
+-- Whether the signed-in guest has saved their one report.
+create function public.guest_has_report()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (select 1 from public.reports where user_id = auth.uid());
+$$;
+
+-- One report per guest (S11.1). Its findings are added under the existing
+-- "owners add findings" rule, since the guest owns the report.
+create policy "guests add one report" on public.reports
+  for insert to authenticated
+  with check (
+    user_id = auth.uid() and public.is_guest() and not public.guest_has_report()
+  );
+
+-- The report's original file or pictures, sent before the report itself, so
+-- only until the report is saved. Never into the scan images folder (S11.1).
+create policy "guests add their report's files" on storage.objects
+  for insert to authenticated
+  with check (
+    bucket_id = 'reports'
+    and (storage.foldername(name))[1] = auth.uid()::text
+    and (storage.foldername(name))[2] is distinct from 'scans'
+    and public.is_guest()
+    and not public.guest_has_report()
+  );
+
+-- A guest can't share (S11.1), and has no settings to keep. The share and
+-- settings functions write these rows themselves, so the rows are checked here.
+create function public.refuse_guest_rows()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if exists (
+    select 1 from auth.users
+    where id = (to_jsonb(new) ->> tg_argv[0])::uuid and is_anonymous
+  ) then
+    raise exception 'A guest can''t do this. Create an account first.'
+      using errcode = 'insufficient_privilege';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger share_links_refuse_guests
+  before insert on public.share_links
+  for each row execute function public.refuse_guest_rows('owner_user_id');
+create trigger user_settings_refuse_guests
+  before insert on public.user_settings
+  for each row execute function public.refuse_guest_rows('user_id');
+
+-- Ends the signed-in guest's demo: removes their sign-in, and through the
+-- cascades their report and its findings. The web app removes the guest's files
+-- first. It refuses a real account, which only delete_my_account removes (S6.3).
 create function public.end_guest_session()
 returns void
 language plpgsql
@@ -18,27 +94,40 @@ security definer
 set search_path = ''
 as $$
 begin
-  if auth.uid() is null
-     or coalesce((auth.jwt() ->> 'is_anonymous')::boolean, false) is not true then
+  if auth.uid() is null or not public.is_guest() then
     raise exception 'Only a demo sign-in can end this way';
   end if;
   delete from auth.users where id = auth.uid() and is_anonymous;
 end;
 $$;
 
--- A guest who closes the tab can't end their own demo, so each new demo removes
--- the guest sign-ins older than a day (S11.1). Real accounts are never touched.
-create function public.clear_old_guest_sessions()
-returns void
+-- The guests the clean-up deletes: those whose report was added 23 hours and
+-- 55 minutes ago or more, and those who saved no report and signed in that long
+-- ago. The clean-up runs every 5 minutes, so each is deleted within 24 hours
+-- (S11.1). A guest who became an account is no longer anonymous, so is never
+-- listed. Only the clean-up, with the service-role key, can call this.
+create function public.expired_guests()
+returns table (id uuid)
 language sql
+stable
 security definer
 set search_path = ''
 as $$
-  delete from auth.users
-  where is_anonymous and created_at < now() - interval '24 hours';
+  select u.id
+  from auth.users u
+  where u.is_anonymous
+    and coalesce(
+      (select min(r.added_at) from public.reports r where r.user_id = u.id),
+      u.created_at
+    ) <= now() - interval '23 hours 55 minutes';
 $$;
 
+revoke all on function public.is_guest() from public, anon;
+grant execute on function public.is_guest() to authenticated;
+revoke all on function public.guest_has_report() from public, anon;
+grant execute on function public.guest_has_report() to authenticated;
+revoke all on function public.refuse_guest_rows() from public, anon, authenticated;
 revoke all on function public.end_guest_session() from public, anon;
 grant execute on function public.end_guest_session() to authenticated;
-revoke all on function public.clear_old_guest_sessions() from public, anon;
-grant execute on function public.clear_old_guest_sessions() to authenticated;
+revoke all on function public.expired_guests() from public, anon, authenticated;
+grant execute on function public.expired_guests() to service_role;

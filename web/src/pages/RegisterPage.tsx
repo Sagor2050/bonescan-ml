@@ -3,7 +3,6 @@ import { createAccount, MIN_PASSWORD_LENGTH } from '../account/auth.ts'
 import AuthCard from '../account/AuthCard.tsx'
 import styles from '../account/AuthCard.module.css'
 import { useSession } from '../account/session.ts'
-import { endDemo } from '../demo/endDemo.ts'
 import Link from '../routing/Link.tsx'
 import { paths } from '../routing/paths.ts'
 import { navigate } from '../routing/router.ts'
@@ -41,8 +40,6 @@ function RegisterPage() {
     setBusy(true)
     try {
       await createAccount(email, password)
-      // Creating an account ends a quick demo, and deletes its report (S11.1).
-      await endDemo()
       setSentTo(email)
     } catch (problem) {
       setError((problem as Error).message)

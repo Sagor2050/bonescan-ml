@@ -24,9 +24,9 @@ import { parseReadResponse } from '../findings/parse.ts'
 import { demoFlow } from './demoFlow.ts'
 import DemoLayout from './DemoLayout.tsx'
 import {
-  demoFromDraft,
-  getDemoReport,
-  setDemoReport,
+  deleteDemoReport,
+  loadDemoReport,
+  saveDemoReport,
   useDemoReport,
 } from './demoReport.ts'
 import { DemoAddScreen, DemoReportScreen } from './DemoScreens.tsx'
@@ -39,14 +39,12 @@ vi.mock('../add-report/saveReport.ts', () => ({
 const reader = parseReadResponse(b1)
 const examDate = { examDate: '2026-09-14', source: 'report' } as const
 
-function addDemoReport() {
-  setDemoReport(
-    demoFromDraft(draftFromReader(reader, { pasted: true }), examDate),
-  )
+async function addDemoReport() {
+  await saveDemoReport(draftFromReader(reader, { pasted: true }), examDate)
 }
 
-beforeEach(() => {
-  setDemoReport(null)
+beforeEach(async () => {
+  await deleteDemoReport()
   setDraftReport(null)
   setPictureDraft(null)
   vi.mocked(saveReport).mockClear()
@@ -57,36 +55,44 @@ beforeEach(() => {
   window.history.replaceState(null, '', '/demo')
 })
 
-test('the demo says nothing is saved before a report is added', () => {
-  render(
-    <DemoLayout>
-      <DemoAddScreen />
-    </DemoLayout>,
-  )
+test('before a report is added, the demo says it is deleted within 24 hours', async () => {
+  await act(async () => {
+    render(
+      <DemoLayout>
+        <DemoAddScreen />
+      </DemoLayout>,
+    )
+  })
   const bar = screen.getByRole('region', { name: 'Quick demo' })
-  expect(bar.textContent).toContain('Nothing is saved.')
+  expect(bar.textContent).toContain('Your report is deleted within 24 hours.')
   expect(bar.textContent).toContain(
-    "It's deleted when you close the tab, end the demo, or create an account.",
+    'To keep it, create an account or sign in, in this same browser.',
   )
-  expect(screen.getByText(/the report is deleted when you close this tab/)).toBeTruthy()
+  expect(screen.getByText(/your report is deleted within 24 hours/)).toBeTruthy()
   expect(screen.getByRole('button', { name: 'Read my report' })).toBeTruthy()
 })
 
-test('confirming in the demo keeps the report in memory and never saves it', async () => {
+test('confirming in the demo keeps the report as the guest’s one report', async () => {
   setDraftReport(draftFromReader(reader, { pasted: true }))
   window.history.replaceState(null, '', '/demo/verify-findings')
   await act(async () => {
     render(<VerifyFindingsScreen flow={demoFlow} />)
   })
-  expect(screen.getByText('Nothing is saved, even after you confirm.')).toBeTruthy()
+  expect(
+    screen.getByText(
+      'Nothing is saved until you confirm. Then the demo keeps your report for up to 24 hours.',
+    ),
+  ).toBeTruthy()
 
   fireEvent.click(
     await screen.findByRole('button', { name: 'Confirm and see the skeleton' }),
   )
 
   await waitFor(() => expect(window.location.pathname).toBe('/demo/report'))
+  // Not into an account: accounts aren't set up here, so the demo keeps it in
+  // memory. With accounts, it's saved under the guest's sign-in (demoReport.test).
   expect(saveReport).not.toHaveBeenCalled()
-  expect(getDemoReport()?.report.findings).toHaveLength(reader.findings.length)
+  expect((await loadDemoReport())?.findings).toHaveLength(reader.findings.length)
   expect(renderHook(() => useDraftReport()).result.current).toBeNull()
 })
 
@@ -113,8 +119,10 @@ test('when the demo is not available, the report is not read and it says why', a
 })
 
 test('the demo holds one report: with one added, it offers to see or delete it', async () => {
-  addDemoReport()
-  render(<DemoAddScreen />)
+  await addDemoReport()
+  await act(async () => {
+    render(<DemoAddScreen />)
+  })
   expect(screen.getByRole('heading', { name: 'You already added a demo report' })).toBeTruthy()
   expect(
     screen.getByRole('link', { name: 'See it on the skeleton' }).getAttribute('href'),
@@ -123,37 +131,41 @@ test('the demo holds one report: with one added, it offers to see or delete it',
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete it and add another' }))
   })
-  expect(getDemoReport()).toBeNull()
+  expect(await loadDemoReport()).toBeNull()
   expect(screen.getByRole('button', { name: 'Read my report' })).toBeTruthy()
 })
 
-test('with no demo report, the report screen says it was deleted', () => {
+test('with no demo report, the report screen says when they are deleted', async () => {
   window.history.replaceState(null, '', '/demo/report')
-  render(<DemoReportScreen />)
+  await act(async () => {
+    render(<DemoReportScreen />)
+  })
   expect(screen.getByRole('heading', { name: "There's no demo report" })).toBeTruthy()
+  expect(screen.getByText(/deleted within 24 hours of being added/)).toBeTruthy()
   expect(
     screen.getByRole('link', { name: 'Add a report to the demo' }).getAttribute('href'),
   ).toBe('/demo')
 })
 
-test('creating an account from the demo deletes everything first', async () => {
-  addDemoReport()
-  setDraftReport(draftFromReader(reader, { pasted: true }))
+test('creating an account from the demo keeps the report, to move it (S11.2)', async () => {
+  await addDemoReport()
   render(
     <DemoLayout>
       <p>demo screen</p>
     </DemoLayout>,
   )
+  const create = screen.getByRole('link', { name: 'Create an account' })
+  expect(create.getAttribute('href')).toBe('/create-account')
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Create an account' }))
+    fireEvent.click(create)
   })
-  expect(getDemoReport()).toBeNull()
-  expect(renderHook(() => useDraftReport()).result.current).toBeNull()
   expect(window.location.pathname).toBe('/create-account')
+  expect(await loadDemoReport()).not.toBeNull()
 })
 
 test('ending the demo deletes everything and goes to sign in', async () => {
-  addDemoReport()
+  await addDemoReport()
+  setDraftReport(draftFromReader(reader, { pasted: true }))
   render(
     <DemoLayout>
       <p>demo screen</p>
@@ -162,18 +174,19 @@ test('ending the demo deletes everything and goes to sign in', async () => {
   await act(async () => {
     fireEvent.click(screen.getByRole('button', { name: 'End the demo' }))
   })
-  expect(getDemoReport()).toBeNull()
+  expect(await loadDemoReport()).toBeNull()
+  expect(renderHook(() => useDraftReport()).result.current).toBeNull()
   expect(window.location.pathname).toBe('/sign-in')
 })
 
 test('ending the demo also drops pictures still being checked', async () => {
-  addDemoReport()
+  await addDemoReport()
   setPictureDraft({
     pictures: [new File(['png'], 'page.png', { type: 'image/png' })],
     pages: [{ page: 1, text: 'EXAM: XR WRIST LEFT' }],
     fromScannedPdf: false,
   })
   await endDemo()
-  expect(renderHook(() => useDemoReport()).result.current).toBeNull()
+  expect(renderHook(() => useDemoReport()).result.current).toEqual({ status: 'none' })
   expect(renderHook(() => usePictureDraft()).result.current).toBeNull()
 })

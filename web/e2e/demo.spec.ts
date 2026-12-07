@@ -1,9 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
-// The quick demo (S11.1): a report on the skeleton with no account, kept only
-// in the tab's memory. The reader runs as a separate service, so these tests
-// answer for it, with the fictional Appendix B report B.1.
+// The quick demo (S11.1): a report on the skeleton with no account. Live, it's
+// kept under the guest's sign-in in Supabase for up to 24 hours. These tests
+// run without Supabase, where the demo keeps it in the tab's memory instead.
+// The reader runs as a separate service, so these tests answer for it, with
+// the fictional Appendix B report B.1.
 const B1_PDF = '../tests/fixtures/report-b1.pdf'
 const B1_RESPONSE = readFileSync('../tests/fixtures/read-b1-pdf.json', 'utf8')
 const CORS = { 'Access-Control-Allow-Origin': '*' }
@@ -24,13 +26,17 @@ async function addB1ToTheDemo(page: Page) {
   await page.goto('/sign-in')
   await page.getByRole('link', { name: 'Try a quick demo' }).click()
   await expect(page).toHaveURL('/demo')
-  await expect(demoBar(page)).toContainText('Nothing is saved.')
+  await expect(demoBar(page)).toContainText(
+    'Your report is deleted within 24 hours.',
+  )
 
   await page.getByLabel(/PDF file/).setInputFiles(B1_PDF)
   await page.getByRole('button', { name: 'Read my report' }).click()
   await expect(page).toHaveURL('/demo/verify-findings')
   await expect(
-    page.getByText('Nothing is saved, even after you confirm.'),
+    page.getByText(
+      'Nothing is saved until you confirm. Then the demo keeps your report for up to 24 hours.',
+    ),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Confirm and see the skeleton' }).click()
   await expect(page).toHaveURL('/demo/report')
@@ -63,26 +69,16 @@ test('a guest sees their report on the skeleton without an account', async ({
   await expect(demoBar(page)).toBeVisible()
 })
 
-test('reloading the tab deletes the demo report', async ({ page }) => {
-  await addB1ToTheDemo(page)
-  await page.reload()
-  await expect(
-    page.getByRole('heading', { name: "There's no demo report" }),
-  ).toBeVisible()
-})
-
-test('creating an account from the demo deletes the demo report', async ({
+test('creating an account from the demo keeps the demo report (S11.2)', async ({
   page,
 }) => {
   await addB1ToTheDemo(page)
-  await demoBar(page).getByRole('button', { name: 'Create an account' }).click()
+  await demoBar(page).getByRole('link', { name: 'Create an account' }).click()
   await expect(page).toHaveURL('/create-account')
 
   await page.goBack()
   await expect(page).toHaveURL('/demo/report')
-  await expect(
-    page.getByRole('heading', { name: "There's no demo report" }),
-  ).toBeVisible()
+  await expect(model(page).getByRole('button', { name: /radius/ })).toBeVisible()
 })
 
 test('the demo holds one report at a time', async ({ page }) => {

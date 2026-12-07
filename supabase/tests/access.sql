@@ -39,8 +39,8 @@ begin
   raise notice 'ok: %', label;
 end $$;
 
-grant usage on schema testkit to anon, authenticated;
-grant execute on all functions in schema testkit to anon, authenticated;
+grant usage on schema testkit to anon, authenticated, service_role;
+grant execute on all functions in schema testkit to anon, authenticated, service_role;
 
 -- A adds a report, a finding, and a file.
 select testkit.act_as('aaaaaaaa-0000-0000-0000-000000000001');
@@ -250,28 +250,64 @@ select testkit.act_as('aaaaaaaa-0000-0000-0000-00000000000a');
 select testkit.must_affect($$select * from public.reports$$, 0, 'new account starts empty');
 reset role;
 
--- The quick demo (S11.1). A guest is signed in anonymously and can't save
--- anything, and only the guest's empty sign-in is ever removed.
+-- The quick demo (S11.1) and keeping its report (S11.2). A guest is an
+-- anonymous sign-in that can save one report and nothing else.
 insert into auth.users (id, email_confirmed_at, is_anonymous, created_at) values
-  ('dddddddd-0000-0000-0000-000000000004', null, true, now()),
-  ('eeeeeeee-0000-0000-0000-000000000005', null, true, now() - interval '2 days');
-select testkit.act_as('dddddddd-0000-0000-0000-000000000004');
-select set_config('test.jwt',
-  json_build_object('iat', extract(epoch from now())::bigint, 'is_anonymous', true)::text,
-  false);
-select testkit.must_fail($$insert into public.reports (source, raw_text, exam_date, exam_date_source)
-  values ('pasted', 'x', '2026-01-01', 'report')$$, 'guest saves a report');
-select testkit.must_fail($$insert into storage.objects (bucket_id, name)
-  values ('reports', 'dddddddd-0000-0000-0000-000000000004/x.pdf')$$, 'guest saves a file');
-select testkit.must_affect($$select * from public.reports$$, 0, 'guest sees no reports');
-select public.clear_old_guest_sessions();
-reset role;
-select testkit.must_affect($$select * from auth.users where id = 'eeeeeeee-0000-0000-0000-000000000005'$$, 0, 'a guest from two days ago is gone');
-select testkit.must_affect($$select * from auth.users where id = 'dddddddd-0000-0000-0000-000000000004'$$, 1, 'today''s guest stays');
-select testkit.must_affect($$select * from auth.users where id = 'bbbbbbbb-0000-0000-0000-000000000002'$$, 1, 'an account is never cleared as a guest');
+  ('7d7d7d7d-0000-0000-0000-000000000007', null, true, now()),
+  ('7e7e7e7e-0000-0000-0000-000000000007', null, true, now() - interval '2 days'),
+  ('7f7f7f7f-0000-0000-0000-000000000007', null, true, now() - interval '1 day');
 
--- A real account can't end itself the guest's way.
+-- Guest D sends a file, then saves one report with a finding.
+select testkit.act_as('7d7d7d7d-0000-0000-0000-000000000007');
+insert into storage.objects (bucket_id, name) values
+  ('reports', '7d7d7d7d-0000-0000-0000-000000000007/55555555-0000-0000-0000-000000000005.pdf');
+select testkit.must_fail($$insert into storage.objects (bucket_id, name)
+  values ('reports', '7d7d7d7d-0000-0000-0000-000000000007/scans/x/1.png')$$, 'guest adds a scan image file');
+select testkit.must_fail($$insert into storage.objects (bucket_id, name)
+  values ('reports', '7e7e7e7e-0000-0000-0000-000000000007/x.pdf')$$, 'guest adds a file to another folder');
+insert into public.reports (id, source, raw_text, exam_date, exam_date_source, file_path)
+values ('55555555-0000-0000-0000-000000000005', 'pdf', 'fictional report', '2026-09-14', 'report',
+        '7d7d7d7d-0000-0000-0000-000000000007/55555555-0000-0000-0000-000000000005.pdf');
+insert into public.findings (report_id, bone, side, certainty, status) values
+  ('55555555-0000-0000-0000-000000000005', 'radius', 'left', 'certain', 'placed');
+select testkit.must_affect($$select * from public.reports$$, 1, 'guest reads own report');
+select testkit.must_affect($$select * from public.findings$$, 1, 'guest reads own finding');
+
+-- One report only, and nothing else.
+select testkit.must_fail($$insert into public.reports (source, raw_text, exam_date, exam_date_source)
+  values ('pasted', 'x', '2026-01-01', 'report')$$, 'guest saves a second report');
+select testkit.must_fail($$insert into storage.objects (bucket_id, name)
+  values ('reports', '7d7d7d7d-0000-0000-0000-000000000007/more.pdf')$$, 'guest adds a file after the report');
+select testkit.must_fail($$insert into public.scan_images (report_id, file_path, content_type)
+  values ('55555555-0000-0000-0000-000000000005', 'x', 'image/png')$$, 'guest attaches a scan image');
+-- Refused by the guest rule itself, not by some other check.
+do $$
+declare attempt text;
+begin
+  foreach attempt in array array[
+    'select * from public.create_share_link(array[''55555555-0000-0000-0000-000000000005'']::uuid[], 7)',
+    'select public.set_default_share_expiry(7)'
+  ] loop
+    begin
+      execute attempt;
+      raise exception 'NOT REFUSED: guest runs %', attempt using errcode = 'P0001';
+    exception when insufficient_privilege then
+      if sqlerrm not like 'A guest can''t do this%' then raise; end if;
+      raise notice 'refused: guest runs %', attempt;
+    end;
+  end loop;
+end $$;
+select testkit.must_fail($$select * from public.expired_guests()$$, 'guest lists expired guests');
+reset role;
+
+-- An account can't use the guest rules, and doesn't see the guest's report.
+select testkit.act_as('cccccccc-0000-0000-0000-000000000003');
+select testkit.must_fail($$insert into public.reports (source, raw_text, exam_date, exam_date_source)
+  values ('pasted', 'x', '2026-01-01', 'report')$$, 'unconfirmed account saves as a guest');
+reset role;
 select testkit.act_as('bbbbbbbb-0000-0000-0000-000000000002');
+select testkit.must_affect($$select * from public.reports where id = '55555555-0000-0000-0000-000000000005'$$,
+  0, 'account reads a guest report');
 do $$
 begin
   perform public.end_guest_session();
@@ -283,19 +319,40 @@ end $$;
 reset role;
 select testkit.must_affect($$select * from auth.users where id = 'bbbbbbbb-0000-0000-0000-000000000002'$$, 1, 'the account is still there');
 
--- Only a signed-in user can call these.
+-- The clean-up lists a guest once 23 h 55 min have passed since their report was
+-- added, or since they signed in if they saved none. Never an account.
+reset role;
+insert into public.reports (id, user_id, source, raw_text, exam_date, exam_date_source, added_at)
+values ('66666666-0000-0000-0000-000000000006', '7f7f7f7f-0000-0000-0000-000000000007',
+        'pasted', 'x', '2026-01-01', 'report', now() - interval '23 hours 56 minutes');
 set role anon;
-select testkit.must_fail($$select public.end_guest_session()$$, 'anon ends a demo');
-select testkit.must_fail($$select public.clear_old_guest_sessions()$$, 'anon clears demos');
+select testkit.must_fail($$select * from public.expired_guests()$$, 'anon lists expired guests');
+reset role;
+set role service_role;
+select testkit.must_affect($$select * from public.expired_guests()$$, 2, 'two guests have expired');
+select testkit.must_affect($$select * from public.expired_guests()
+  where id in ('7e7e7e7e-0000-0000-0000-000000000007', '7f7f7f7f-0000-0000-0000-000000000007')$$,
+  2, 'the old empty guest and the guest with a day-old report');
+reset role;
+update public.reports set added_at = now() - interval '23 hours'
+  where id = '66666666-0000-0000-0000-000000000006';
+set role service_role;
+select testkit.must_affect($$select * from public.expired_guests()
+  where id = '7f7f7f7f-0000-0000-0000-000000000007'$$, 0,
+  'a report added less than 23 h 55 min ago stays, however old the sign-in');
 reset role;
 
--- The guest ends the demo, and their sign-in is gone.
-select testkit.act_as('dddddddd-0000-0000-0000-000000000004');
-select set_config('test.jwt',
-  json_build_object('iat', extract(epoch from now())::bigint, 'is_anonymous', true)::text,
-  false);
+-- The guest ends the demo: their sign-in, report, and findings are gone.
+select testkit.act_as('7d7d7d7d-0000-0000-0000-000000000007');
 select public.end_guest_session();
 reset role;
-select testkit.must_affect($$select * from auth.users where id = 'dddddddd-0000-0000-0000-000000000004'$$, 0, 'the guest''s sign-in is gone');
+select testkit.must_affect($$select * from auth.users where id = '7d7d7d7d-0000-0000-0000-000000000007'$$, 0, 'the guest''s sign-in is gone');
+select testkit.must_affect($$select * from public.reports where id = '55555555-0000-0000-0000-000000000005'$$, 0, 'the guest''s report is gone');
+select testkit.must_affect($$select * from public.findings where report_id = '55555555-0000-0000-0000-000000000005'$$, 0, 'the guest''s findings are gone');
+
+-- The clean-up's own deletion is web/api/guests, tested in web/server. Here the
+-- leftover guests go, so the sharing checks start clean.
+delete from auth.users where id in
+  ('7e7e7e7e-0000-0000-0000-000000000007', '7f7f7f7f-0000-0000-0000-000000000007');
 
 \echo ALL ACCESS CHECKS PASSED

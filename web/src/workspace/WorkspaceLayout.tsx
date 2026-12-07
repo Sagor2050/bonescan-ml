@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { signOut } from '../account/auth.ts'
 import RequireSignIn from '../account/RequireSignIn.tsx'
 import { useSession } from '../account/session.ts'
+import MovedGuestReport from '../demo/MovedGuestReport.tsx'
 import Link from '../routing/Link.tsx'
 import { paths } from '../routing/paths.ts'
 import { usePath } from '../routing/router.ts'
@@ -54,6 +55,7 @@ function WorkspaceLayout({ children }: { children: ReactNode }) {
         )}
       </TopBar>
       <RequireSignIn>{children}</RequireSignIn>
+      <MovedGuestReport />
     </>
   )
 }

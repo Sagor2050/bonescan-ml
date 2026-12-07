@@ -1,81 +1,91 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import { afterEach, expect, test, vi } from 'vitest'
-import { DEMO_UNAVAILABLE, demoClient, endDemoSession } from './demoSession.ts'
+import { afterEach, expect, test } from 'vitest'
+import {
+  DEMO_UNAVAILABLE,
+  demoClient,
+  demoUsesSupabase,
+  endDemoSession,
+  existingDemoClient,
+  setDemoClientMaker,
+} from './demoSession.ts'
+import { fakeDemoClient, GUEST_ID } from './fakeDemoClient.ts'
 
-// A stand-in for the demo's Supabase client.
-function fakeClient({ signInError = false } = {}) {
-  let session: object | null = null
-  const client = {
-    auth: {
-      getSession: vi.fn(async () => ({ data: { session } })),
-      signInAnonymously: vi.fn(async () => {
-        if (signInError) {
-          return { data: {}, error: new Error('Anonymous sign-ins are disabled') }
-        }
-        session = { access_token: 'guest-token' }
-        return { data: { session }, error: null }
-      }),
-      signOut: vi.fn(async () => {
-        session = null
-        return { error: null }
-      }),
-    },
-    rpc: vi.fn(() => Promise.resolve({ error: null })),
-  }
-  return client
-}
-
-const asClient = (client: ReturnType<typeof fakeClient>) =>
-  client as unknown as SupabaseClient
-
-afterEach(async () => {
-  await endDemoSession()
+afterEach(() => {
+  setDemoClientMaker(() => null)
 })
 
-test('with accounts not set up, the demo reads without a sign-in', async () => {
-  expect(await demoClient(() => null)).toBeNull()
+test('with accounts not set up, the demo has no client and reads without a sign-in', async () => {
+  setDemoClientMaker(() => null)
+  expect(demoUsesSupabase()).toBe(false)
+  expect(await demoClient()).toBeNull()
+  expect(await existingDemoClient()).toBeNull()
 })
 
-test('the first read signs the guest in once, and clears old guests', async () => {
-  const client = fakeClient()
-  const make = vi.fn(() => asClient(client))
+test('the first read signs the guest in once', async () => {
+  const { fake, client } = fakeDemoClient()
+  setDemoClientMaker(() => client)
 
-  expect(await demoClient(make)).toBe(client)
-  expect(await demoClient(make)).toBe(client)
+  expect(await existingDemoClient()).toBeNull()
+  expect(fake.auth.signInAnonymously).not.toHaveBeenCalled()
 
-  expect(make).toHaveBeenCalledTimes(1)
-  expect(client.auth.signInAnonymously).toHaveBeenCalledTimes(1)
-  expect(client.rpc).toHaveBeenCalledWith('clear_old_guest_sessions')
+  expect(await demoClient()).toBe(client)
+  expect(await demoClient()).toBe(client)
+  expect(fake.auth.signInAnonymously).toHaveBeenCalledTimes(1)
+  expect(await existingDemoClient()).toBe(client)
+})
+
+test('a guest from earlier in this browser is found without signing in again', async () => {
+  const { fake, client } = fakeDemoClient({ signedIn: true })
+  setDemoClientMaker(() => client)
+  expect(await existingDemoClient()).toBe(client)
+  expect(fake.auth.signInAnonymously).not.toHaveBeenCalled()
 })
 
 test('when guest sign-ins are off, it says the demo is not available', async () => {
-  const client = fakeClient({ signInError: true })
-  await expect(demoClient(() => asClient(client))).rejects.toThrow(
-    DEMO_UNAVAILABLE,
-  )
+  const { client } = fakeDemoClient({ signInError: true })
+  setDemoClientMaker(() => client)
+  await expect(demoClient()).rejects.toThrow(DEMO_UNAVAILABLE)
 })
 
-test('ending the demo removes the guest sign-in, and the next demo starts fresh', async () => {
-  const first = fakeClient()
-  await demoClient(() => asClient(first))
+test('ending the demo removes every file, then the guest, then signs out', async () => {
+  const { fake, client, removed } = fakeDemoClient({
+    signedIn: true,
+    files: {
+      [`${GUEST_ID}/r1/1.png`]: new Blob(['one']),
+      [`${GUEST_ID}/r1/2.png`]: new Blob(['two']),
+      [`${GUEST_ID}/r2.pdf`]: new Blob(['%PDF-']),
+      'someone-else/r3.pdf': new Blob(['%PDF-']),
+    },
+  })
+  setDemoClientMaker(() => client)
 
   await endDemoSession()
 
-  expect(first.rpc).toHaveBeenCalledWith('end_guest_session')
-  expect(first.auth.signOut).toHaveBeenCalled()
-
-  const second = fakeClient()
-  expect(await demoClient(() => asClient(second))).toBe(second)
-  expect(second.auth.signInAnonymously).toHaveBeenCalledTimes(1)
+  expect(removed.sort()).toEqual([
+    `${GUEST_ID}/r1/1.png`,
+    `${GUEST_ID}/r1/2.png`,
+    `${GUEST_ID}/r2.pdf`,
+  ])
+  expect(fake.rpc).toHaveBeenCalledWith('end_guest_session')
+  expect(fake.auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+  expect(await existingDemoClient()).toBeNull()
 })
 
 test('ending a demo that never signed in does nothing', async () => {
+  const { fake, client } = fakeDemoClient()
+  setDemoClientMaker(() => client)
   await expect(endDemoSession()).resolves.toBeUndefined()
+  expect(fake.rpc).not.toHaveBeenCalled()
 })
 
-test('ending still finishes if removing the sign-in fails', async () => {
-  const client = fakeClient()
-  await demoClient(() => asClient(client))
-  client.rpc.mockImplementation(() => Promise.reject(new Error('offline')))
+test('if the files can’t be removed, the guest is still signed out here', async () => {
+  const { fake, client } = fakeDemoClient({
+    signedIn: true,
+    failRemove: true,
+    files: { [`${GUEST_ID}/r.pdf`]: new Blob(['%PDF-']) },
+  })
+  setDemoClientMaker(() => client)
   await expect(endDemoSession()).resolves.toBeUndefined()
+  // The clean-up deletes them within 24 hours instead.
+  expect(fake.rpc).not.toHaveBeenCalled()
+  expect(fake.auth.signOut).toHaveBeenCalled()
 })

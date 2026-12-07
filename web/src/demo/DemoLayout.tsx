@@ -7,7 +7,8 @@ import styles from './Demo.module.css'
 import { endDemo } from './endDemo.ts'
 
 // The frame around the quick demo's screens (S11.1). No sign-in is needed, and
-// the bar says on every screen that nothing is saved, before a report is added.
+// the bar says on every screen, before a report is added, that it's deleted
+// within 24 hours, and how to keep it instead (S11.2).
 function DemoLayout({ children }: { children: ReactNode }) {
   const [ending, setEnding] = useState(false)
   const bar = useRef<HTMLElement>(null)
@@ -32,10 +33,10 @@ function DemoLayout({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  async function leaveTo(path: string) {
+  async function end() {
     setEnding(true)
     await endDemo()
-    navigate(path)
+    navigate(paths.signIn)
   }
 
   return (
@@ -47,27 +48,21 @@ function DemoLayout({ children }: { children: ReactNode }) {
       </TopBar>
       <section ref={bar} className={styles.bar} aria-label="Quick demo">
         <p>
-          <strong>Quick demo.</strong> Nothing is saved. Your report stays only
-          in this browser tab. It's deleted when you close the tab, end the
-          demo, or create an account.
+          <strong>Quick demo.</strong> Your report is deleted within 24 hours.
+          To keep it, create an account or sign in, in this same browser.
         </p>
         <div className={styles.barActions}>
           <button
             type="button"
             className="btn btn-quiet"
             disabled={ending}
-            onClick={() => leaveTo(paths.signIn)}
+            onClick={() => end()}
           >
             End the demo
           </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            disabled={ending}
-            onClick={() => leaveTo(paths.createAccount)}
-          >
+          <Link className="btn btn-primary" href={paths.createAccount}>
             Create an account
-          </button>
+          </Link>
         </div>
       </section>
       {children}

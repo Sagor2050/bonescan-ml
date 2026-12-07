@@ -2,6 +2,7 @@
 -- rules can be tested on a plain local Postgres. Tests only.
 create role anon nologin;
 create role authenticated nologin;
+create role service_role nologin;
 create schema auth;
 create schema storage;
 create schema extensions;

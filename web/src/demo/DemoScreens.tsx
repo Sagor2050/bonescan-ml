@@ -11,7 +11,10 @@ import { endDemo } from './endDemo.ts'
 // with one already added, the guest sees it or deletes it first.
 export function DemoAddScreen() {
   const demo = useDemoReport()
-  if (!demo) return <AddReportScreen flow={demoFlow} />
+  if (demo.status === 'checking') {
+    return <p className="page-message">Loading the demo…</p>
+  }
+  if (demo.status === 'none') return <AddReportScreen flow={demoFlow} />
   return (
     <main className={styles.screen}>
       <h1>You already added a demo report</h1>
@@ -34,12 +37,17 @@ export function DemoAddScreen() {
 // The demo's report beside the skeleton: the same screen as a saved report.
 export function DemoReportScreen() {
   const demo = useDemoReport()
-  if (demo) return <ReportScreen reportId={DEMO_REPORT_ID} demo />
+  if (demo.status === 'checking') {
+    return <p className="page-message">Loading the demo…</p>
+  }
+  if (demo.status === 'ready') {
+    return <ReportScreen reportId={DEMO_REPORT_ID} demo />
+  }
   return (
     <main className={styles.screen}>
       <h1>There's no demo report</h1>
       <p>
-        A demo report is deleted when the tab closes or reloads, or when the
+        A demo report is deleted within 24 hours of being added, or when the
         demo ends.
       </p>
       <div className={styles.screenActions}>
