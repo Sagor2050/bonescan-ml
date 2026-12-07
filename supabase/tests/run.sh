@@ -16,3 +16,4 @@ run() { psql -h "$data" -p "$port" -U postgres -d postgres -v ON_ERROR_STOP=1 -q
 run -f tests/supabase_stubs.sql
 for migration in migrations/*.sql; do run -f "$migration"; done
 run -f tests/access.sql
+run -f tests/sharing.sql
