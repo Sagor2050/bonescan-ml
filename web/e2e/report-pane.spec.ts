@@ -110,22 +110,57 @@ test('the report comes back from the keyboard, even after the findings were open
   await expect(reportPane(page)).toBeVisible()
 })
 
-test('switching to the findings gives the model more room than the report', async ({
+test('every tab keeps the same width, so the model stays put', async ({
   page,
 }) => {
   await openViewer(page, '/reports/sample-b1')
   const canvas = model(page).locator('canvas')
-  await expect(canvas).toBeVisible()
-  const widthBefore = (await canvas.boundingBox())?.width ?? 0
+  const pdfPage = reportPane(page).locator('[data-page="1"]')
+  await expect(pdfPage).toHaveAttribute('data-drawn', 'true')
+  const modelBefore = await canvas.boundingBox()
 
   await openFindingsTab(page)
   await expect(reportPane(page)).toBeHidden()
-  await expect
-    .poll(async () => (await canvas.boundingBox())?.width ?? 0)
-    .toBeGreaterThan(widthBefore)
+  expect(await canvas.boundingBox()).toEqual(modelBefore)
+  await page.getByRole('tab', { name: /^Scan images/ }).click()
+  expect(await canvas.boundingBox()).toEqual(modelBefore)
 
   await openReportTab(page)
+  await expect(pdfPage).toBeInViewport()
   await expect(canvas).toBeInViewport()
+})
+
+async function expectEveryTabNameToFit(page: Page) {
+  await openViewer(page, '/reports/sample-b1')
+  const tabs = page.getByRole('tablist')
+  const bar = await tabs.boundingBox()
+  for (const tab of await tabs.getByRole('tab').all()) {
+    const box = await tab.boundingBox()
+    expect(box!.x + box!.width).toBeLessThanOrEqual(bar!.x + bar!.width)
+  }
+}
+
+test('every tab’s name fits on a 13-inch laptop', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await expectEveryTabNameToFit(page)
+})
+
+// Fonts differ between computers, and a wider one needs more room for the tabs.
+test('every tab’s name fits in a wide font too', async ({ page }) => {
+  await page.addInitScript({
+    content: `addEventListener('DOMContentLoaded', () => {
+      const style = document.createElement('style')
+      style.textContent = ':root { font-family: Verdana, "DejaVu Sans", sans-serif !important; }'
+      document.head.append(style)
+    })`,
+  })
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await expectEveryTabNameToFit(page)
+  // Choosing a tab makes its name bold, which mustn't move the model.
+  const canvas = model(page).locator('canvas')
+  const modelBefore = await canvas.boundingBox()
+  await openFindingsTab(page)
+  expect(await canvas.boundingBox()).toEqual(modelBefore)
 })
 
 test('a marker’s label fits inside the narrower model pane', async ({ page }) => {
@@ -183,4 +218,86 @@ test('the arrow keys move between the report and the findings', async ({
 test('a report that does not exist says so', async ({ page }) => {
   await page.goto('/reports/no-such-report')
   await expect(page.getByText("We can't find that report.")).toBeVisible()
+})
+
+test.describe('the report can be made bigger or smaller (#115)', () => {
+  const bigger = (page: Page) =>
+    reportPane(page).getByRole('button', { name: 'Make the report bigger' })
+  const smaller = (page: Page) =>
+    reportPane(page).getByRole('button', { name: 'Make the report smaller' })
+  const width = async (page: Page, selector: string) =>
+    (await reportPane(page).locator(selector).first().boundingBox())?.width ?? 0
+
+  test('the page and its highlights grow and shrink together', async ({
+    page,
+  }) => {
+    await openViewer(page, '/reports/sample-b1')
+    const pdfPage = reportPane(page).locator('[data-page="1"]')
+    await expect(pdfPage).toHaveAttribute('data-drawn', 'true')
+    await expect(reportPane(page).getByText('100%')).toBeVisible()
+    const pageBefore = await width(page, '[data-page="1"]')
+    const highlightBefore = await width(page, '[data-finding]')
+
+    await bigger(page).click()
+    await bigger(page).click()
+    await bigger(page).click()
+    await expect(reportPane(page).getByText('200%')).toBeVisible()
+    expect(await width(page, '[data-page="1"]')).toBeCloseTo(pageBefore * 2, -1)
+    expect(await width(page, '[data-finding]')).toBeCloseTo(
+      highlightBefore * 2,
+      -1,
+    )
+    // Drawn again at the new size, so the words stay sharp.
+    await expect(pdfPage).toHaveAttribute('data-drawn', 'true')
+    expect(await hasInk(page, 1)).toBe(true)
+
+    await reportPane(page).getByRole('button', { name: 'Fit to pane' }).click()
+    await expect(reportPane(page).getByText('100%')).toBeVisible()
+    expect(await width(page, '[data-page="1"]')).toBeCloseTo(pageBefore, -1)
+  })
+
+  test('a page bigger than the pane scrolls across, and the model stays put', async ({
+    page,
+  }) => {
+    await openViewer(page, '/reports/sample-b1')
+    const scroller = reportPane(page).locator('[tabindex="0"]')
+    const canvas = model(page).locator('canvas')
+    const modelBefore = await canvas.boundingBox()
+    await bigger(page).click()
+    await bigger(page).click()
+    await expect
+      .poll(() =>
+        scroller.evaluate(
+          (element) => element.scrollWidth > element.clientWidth,
+        ),
+      )
+      .toBe(true)
+    expect(await canvas.boundingBox()).toEqual(modelBefore)
+  })
+
+  test('the sizes stop at the smallest and biggest', async ({ page }) => {
+    await openViewer(page, '/reports/sample-b1')
+    for (let step = 0; step < 2; step++) await smaller(page).click()
+    await expect(smaller(page)).toBeDisabled()
+    await expect(reportPane(page).getByText('50%')).toBeVisible()
+    for (let step = 0; step < 7; step++) await bigger(page).click()
+    await expect(bigger(page)).toBeDisabled()
+    await expect(reportPane(page).getByText('300%')).toBeVisible()
+  })
+
+  test('making the report bigger keeps the patient’s place', async ({ page }) => {
+    await openViewer(page, '/reports/sample-two-pages')
+    const second = reportPane(page).locator('[data-page="2"]')
+    await expect(second).toHaveAttribute('data-drawn', 'true')
+    await second.scrollIntoViewIfNeeded()
+    await expect(second).toBeInViewport()
+    await bigger(page).click()
+    await bigger(page).click()
+    await expect(second).toBeInViewport()
+  })
+
+  test('a pasted report has no size buttons', async ({ page }) => {
+    await openViewer(page, '/reports/sample-b1-pasted')
+    await expect(bigger(page)).toHaveCount(0)
+  })
 })
