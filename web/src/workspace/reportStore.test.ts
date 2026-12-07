@@ -160,6 +160,8 @@ describe('deleteReport', () => {
     listError = null as unknown,
     deleted = [{ id: REPORT_ID }] as { id: string }[] | null,
     deleteError = null as unknown,
+    scans = [] as { file_path: string }[],
+    scansError = null as unknown,
   } = {}) {
     const calls: string[] = []
     const eq = vi.fn(() => ({
@@ -176,8 +178,16 @@ describe('deleteReport', () => {
       calls.push('check file')
       return { data: left, error: listError }
     })
+    const scanRows = vi.fn(async () => {
+      calls.push('find scan images')
+      return { data: scansError ? null : scans, error: scansError }
+    })
     const client = {
-      from: vi.fn(() => ({ delete: () => ({ eq }) })),
+      from: vi.fn((table: string) =>
+        table === 'scan_images'
+          ? { select: () => ({ eq: scanRows }) }
+          : { delete: () => ({ eq }) },
+      ),
       storage: { from: vi.fn(() => ({ remove, list })) },
     } as unknown as SupabaseClient
     return { client, calls, eq, remove, list }
@@ -188,7 +198,12 @@ describe('deleteReport', () => {
 
     await deleteReport(pdfReport, client)
 
-    expect(calls).toEqual(['remove file', 'check file', 'delete row'])
+    expect(calls).toEqual([
+      'find scan images',
+      'remove file',
+      'check file',
+      'delete row',
+    ])
     expect(remove).toHaveBeenCalledWith([filePath])
     expect(list).toHaveBeenCalledWith(USER_ID, { search: `${REPORT_ID}.pdf` })
     expect(eq).toHaveBeenCalledWith('id', REPORT_ID)
@@ -208,7 +223,13 @@ describe('deleteReport', () => {
       `${picturesReport.file_path}/1.png`,
       `${picturesReport.file_path}/2.jpg`,
     ])
-    expect(calls).toEqual(['check file', 'remove file', 'check file', 'delete row'])
+    expect(calls).toEqual([
+      'find scan images',
+      'check file',
+      'remove file',
+      'check file',
+      'delete row',
+    ])
   })
 
   test('keeps a picture report’s row when a picture is still there', async () => {
@@ -223,12 +244,35 @@ describe('deleteReport', () => {
     expect(calls).not.toContain('delete row')
   })
 
+  test('removes its scan images before the report (S1.3, S7.1)', async () => {
+    const scan = `${USER_ID}/scans/${REPORT_ID}/x.png`
+    const { client, calls, remove } = fakeClient({ scans: [{ file_path: scan }] })
+
+    await deleteReport(pastedReport, client)
+
+    expect(remove).toHaveBeenCalledWith([scan])
+    expect(calls).toEqual([
+      'find scan images',
+      'remove file',
+      'check file',
+      'delete row',
+    ])
+  })
+
+  test('keeps the report when its scan images can’t be found', async () => {
+    const { client, calls } = fakeClient({ scansError: new Error('down') })
+
+    await expect(deleteReport(pastedReport, client)).rejects.toThrow()
+
+    expect(calls).not.toContain('delete row')
+  })
+
   test('a pasted report has no file to remove', async () => {
     const { client, calls } = fakeClient()
 
     await deleteReport(pastedReport, client)
 
-    expect(calls).toEqual(['delete row'])
+    expect(calls).toEqual(['find scan images', 'delete row'])
   })
 
   test('keeps the row when the file can’t be removed', async () => {
@@ -236,7 +280,7 @@ describe('deleteReport', () => {
 
     await expect(deleteReport(pdfReport, client)).rejects.toThrow()
 
-    expect(calls).toEqual(['remove file'])
+    expect(calls).toEqual(['find scan images', 'remove file'])
   })
 
   test('keeps the row when the file is still there with no error', async () => {

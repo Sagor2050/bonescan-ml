@@ -16,4 +16,5 @@ run() { psql -h "$data" -p "$port" -U postgres -d postgres -v ON_ERROR_STOP=1 -q
 run -f tests/supabase_stubs.sql
 run -f migrations/0001_reports_and_findings.sql
 run -f migrations/0002_reports_from_pictures.sql
+run -f migrations/0003_scan_images.sql
 run -f tests/access.sql
