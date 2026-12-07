@@ -1,15 +1,25 @@
 import {
   getDocument,
   GlobalWorkerOptions,
+  Util,
   type PDFDocumentProxy,
+  type PDFPageProxy,
 } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { useEffect, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Term } from '../glossary/ExplainedText.tsx'
+import { useGlossary } from '../glossary/glossary.ts'
 import { loadReportPdf, type SavedReport } from '../workspace/reportStore.ts'
 import { useWorkspace } from '../workspace/workspaceState.ts'
 import { pageHighlights, type PageHighlight } from './highlights.ts'
 import { FIT_TO_PANE } from './reportZoom.ts'
 import styles from './PdfReport.module.css'
+import {
+  findingUnder,
+  pdfTermMarks,
+  type Measure,
+  type PdfTextItem,
+} from './termMarks.ts'
 
 GlobalWorkerOptions.workerSrc = workerUrl
 
@@ -17,6 +27,90 @@ GlobalWorkerOptions.workerSrc = workerUrl
 const PAGE_MARGIN = 10
 
 type PageSize = { width: number; height: number }
+
+// Where each run of text sits on the page, in PDF points from the top left, as
+// PDF.js's own text layer works it out. Turned text is left out.
+async function pageText(page: PDFPageProxy): Promise<PdfTextItem[]> {
+  const viewport = page.getViewport({ scale: 1 })
+  const content = await page.getTextContent()
+  return content.items.flatMap((item) => {
+    if (!('str' in item) || item.str === '') return []
+    const [a, b, c, d, x, y] = Util.transform(viewport.transform, item.transform)
+    if (Math.abs(b) > 0.001 || Math.abs(c) > 0.001 || a <= 0) return []
+    const style = content.styles[item.fontName]
+    const size = Math.abs(d)
+    const ascent = style?.ascent || (style?.descent ? 1 + style.descent : 0.8)
+    const descent = style?.descent ? -style.descent : 0.2
+    return [
+      {
+        str: item.str,
+        hasEOL: item.hasEOL,
+        left: x,
+        top: y - ascent * size,
+        bottom: y + descent * size,
+        width: item.width,
+        font: `${size}px ${style?.fontFamily ?? 'sans-serif'}`,
+      },
+    ]
+  })
+}
+
+// Measures letters in the run's font, so a word's box starts where the word
+// does. Without a canvas, each letter counts the same.
+function letterMeasure(): Measure | undefined {
+  if (typeof OffscreenCanvas === 'undefined') return undefined
+  const context = new OffscreenCanvas(1, 1).getContext('2d')
+  if (!context) return undefined
+  return (item, index) => {
+    context.font = item.font ?? '10px sans-serif'
+    const whole = context.measureText(item.str).width
+    return whole > 0
+      ? context.measureText(item.str.slice(0, index)).width / whole
+      : index / item.str.length
+  }
+}
+
+const measure = letterMeasure()
+
+// Every listed term on the page, drawn over its words (S9.2). One inside a
+// finding's highlight also chooses that finding, as the highlight does (S4.2).
+function PageTerms({
+  items,
+  scale,
+  highlights,
+}: {
+  items: PdfTextItem[]
+  scale: number
+  highlights: PageHighlight[]
+}) {
+  const glossary = useGlossary()
+  const { selectFinding } = useWorkspace()
+  const marks = useMemo(
+    () => pdfTermMarks(items, glossary, measure),
+    [items, glossary],
+  )
+
+  return marks.flatMap(({ word, explanation, boxes }, index) =>
+    boxes.map((box, at) => {
+      const [x0, top, x1, bottom] = box
+      const findingId = findingUnder(box, highlights)
+      return (
+        <Term
+          key={`${index}-${at}`}
+          word={word}
+          explanation={explanation}
+          box={{
+            left: x0 * scale,
+            top: top * scale,
+            width: (x1 - x0) * scale,
+            height: (bottom - top) * scale,
+          }}
+          onActivate={findingId ? () => selectFinding(findingId) : undefined}
+        />
+      )
+    }),
+  )
+}
 
 function PdfPage({
   pdf,
@@ -37,6 +131,24 @@ function PdfPage({
   // The size the page was last drawn at, so it counts as drawn only once the
   // drawing at this size is done.
   const [drawnScale, setDrawnScale] = useState<number | null>(null)
+  const [items, setItems] = useState<PdfTextItem[] | null>(null)
+
+  // The page's text doesn't change with its size, so it's read once.
+  useEffect(() => {
+    let cancelled = false
+    pdf
+      .getPage(pageNumber)
+      .then(pageText)
+      .then((read) => {
+        if (!cancelled) setItems(read)
+      })
+      .catch(() => {
+        // No terms are marked on a page whose text can't be read.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [pdf, pageNumber])
 
   useEffect(() => {
     const draw: { cancelled: boolean; task?: { cancel: () => void } } = {
@@ -108,6 +220,11 @@ function PdfPage({
           />
         )
       })}
+      {items && (
+        <Suspense fallback={null}>
+          <PageTerms items={items} scale={scale} highlights={highlights} />
+        </Suspense>
+      )}
     </div>
   )
 }

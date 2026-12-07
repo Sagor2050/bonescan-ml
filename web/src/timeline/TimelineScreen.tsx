@@ -214,6 +214,12 @@ export function Timeline({
                       : 'Add another report to compare.'}
                   </p>
                 )}
+                {/* Sharing is the patient's own action, never the viewer's (S10.3). */}
+                {!readOnly && (
+                  <Link className={`btn ${styles.share}`} href={paths.shareReports}>
+                    Share reports
+                  </Link>
+                )}
               </div>
             )}
             <div className={styles.findings}>
