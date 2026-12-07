@@ -28,6 +28,7 @@ const SkeletonViewer = lazy(() => import('../viewer/SkeletonViewer.tsx'))
 
 type Tab = 'report' | 'findings' | 'scans'
 const TABS: Tab[] = ['report', 'findings', 'scans']
+const PANEL_ID = 'beside-the-skeleton'
 
 // The report starts beside the model (S4.1). If the skeleton can't show everything
 // the report found, the findings come first, so the reason isn't hidden (S2.4).
@@ -39,10 +40,21 @@ function firstTab(findings: SavedFinding[]): Tab {
 }
 
 // The panel beside the model holds the report, the findings, or the scan images
-// (S7.1), and the model takes the rest of the width (Plan A.5). All stay
-// mounted, so the place in the report isn't lost when switching.
-function ReportWorkspace({ report }: { report: SavedReport }) {
-  const [tab, setTab] = useState<Tab>(() => firstTab(report.findings))
+// (S7.1), and the model takes the rest of the width (Plan A.5). The panel can be
+// hidden so the model has the whole width (S4.1). Everything stays mounted, so
+// the place in the report isn't lost when switching or hiding.
+function ReportWorkspace({
+  report,
+  chosenTab,
+  setTab,
+  panelShown,
+}: {
+  report: SavedReport
+  chosenTab: Tab | null
+  setTab: (tab: Tab) => void
+  panelShown: boolean
+}) {
+  const tab = chosenTab ?? firstTab(report.findings)
   const buttons = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({})
   const scans = useScanImages(report)
   const bones = useBones()
@@ -85,8 +97,16 @@ function ReportWorkspace({ report }: { report: SavedReport }) {
   }
 
   return (
-    <div className={tab === 'findings' ? styles.withFindings : styles.withReport}>
-      <div className={styles.panel}>
+    <div
+      className={
+        !panelShown
+          ? styles.modelOnly
+          : tab === 'findings'
+            ? styles.withFindings
+            : styles.withReport
+      }
+    >
+      <div id={PANEL_ID} className={styles.panel} hidden={!panelShown}>
         <div
           className={styles.tabs}
           role="tablist"
@@ -119,7 +139,10 @@ function ReportWorkspace({ report }: { report: SavedReport }) {
           aria-labelledby="tab-report"
           hidden={tab !== 'report'}
         >
-          <ReportPane report={report} visible={tab === 'report'} />
+          <ReportPane
+            report={report}
+            visible={panelShown && tab === 'report'}
+          />
         </div>
         <div
           id="panel-findings"
@@ -151,8 +174,21 @@ function ReportWorkspace({ report }: { report: SavedReport }) {
 }
 
 // The original report, the model, and the findings for one report (Plan A.5).
+// Keyed by the report, so the chosen tab and a hidden panel start fresh for each.
 function ReportScreen({ reportId }: { reportId: string }) {
+  return <OneReport key={reportId} reportId={reportId} />
+}
+
+function OneReport({ reportId }: { reportId: string }) {
   const report = useReport(reportId)
+  const [chosenTab, setTab] = useState<Tab | null>(null)
+  const [panelShown, setPanelShown] = useState(true)
+
+  // Bringing the panel back always opens the report, as the button says (S4.1).
+  function togglePanel() {
+    if (!panelShown) setTab('report')
+    setPanelShown(!panelShown)
+  }
 
   return (
     <main className={styles.screen}>
@@ -172,6 +208,15 @@ function ReportScreen({ reportId }: { reportId: string }) {
         </div>
         {report.status === 'ready' && (
           <div className={styles.actions}>
+            <button
+              type="button"
+              className="btn btn-quiet"
+              aria-controls={PANEL_ID}
+              aria-expanded={panelShown}
+              onClick={togglePanel}
+            >
+              {panelShown ? 'Show the skeleton only' : 'Show the report again'}
+            </button>
             <Link
               className="btn btn-quiet"
               href={changeReportPath(reportId)}
@@ -197,7 +242,12 @@ function ReportScreen({ reportId }: { reportId: string }) {
         <Suspense
           fallback={<p className="page-message">Loading the skeleton…</p>}
         >
-          <ReportWorkspace key={reportId} report={report.report} />
+          <ReportWorkspace
+            report={report.report}
+            chosenTab={chosenTab}
+            setTab={setTab}
+            panelShown={panelShown}
+          />
         </Suspense>
       )}
     </main>
