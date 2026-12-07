@@ -50,3 +50,16 @@ test('recognizes a refusal', () => {
   expect(isRefusal({ refusal: 'too_large', message: 'Too big.' })).toBe(true)
   expect(isRefusal({ refusal: 'too_big', message: 'Too big.' })).toBe(false)
 })
+
+test('recognizes an unreadable-page refusal with its pages', () => {
+  const message = "We couldn't read page 2."
+  expect(
+    isRefusal({ refusal: 'unreadable_page', message, pages: [2] }),
+  ).toBe(true)
+  expect(
+    isRefusal({ refusal: 'unreadable_page', message, pages: ['2'] }),
+  ).toBe(false)
+  expect(isRefusal({ refusal: 'unreadable_page', message, pages: [0] })).toBe(
+    false,
+  )
+})

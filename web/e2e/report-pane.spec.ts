@@ -73,6 +73,51 @@ test('the model can be viewed on its own and the report brought back', async ({
   await expect(pdfPage).toHaveAttribute('data-drawn', 'true')
   const widthBefore = (await canvas.boundingBox())?.width ?? 0
 
+  await page.getByRole('button', { name: 'Show the skeleton only' }).click()
+  await expect(reportPane(page)).toBeHidden()
+  await expect(page.getByRole('tablist')).toBeHidden()
+  await expect
+    .poll(async () => (await canvas.boundingBox())?.width ?? 0)
+    .toBeGreaterThan(widthBefore * 1.5)
+  // The model still says it's a standard skeleton, and still credits its source
+  // (NFR5).
+  await expect(model(page)).toContainText('standard adult skeleton')
+  await expect(model(page)).toContainText('Z-Anatomy')
+
+  await page.getByRole('button', { name: 'Show the report again' }).click()
+  await expect(pdfPage).toBeInViewport()
+  await expect(canvas).toBeInViewport()
+})
+
+test('the report comes back from the keyboard, even after the findings were open', async ({
+  page,
+}) => {
+  await openViewer(page, '/reports/sample-b1')
+  await openFindingsTab(page)
+  const hide = page.getByRole('button', { name: 'Show the skeleton only' })
+  await hide.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('region', { name: 'Findings' })).toBeHidden()
+
+  const show = page.getByRole('button', { name: 'Show the report again' })
+  await expect(show).toBeFocused()
+  await expect(show).toHaveAttribute('aria-expanded', 'false')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('tab', { name: 'Your original report' })).toHaveAttribute(
+    'aria-selected',
+    'true',
+  )
+  await expect(reportPane(page)).toBeVisible()
+})
+
+test('switching to the findings gives the model more room than the report', async ({
+  page,
+}) => {
+  await openViewer(page, '/reports/sample-b1')
+  const canvas = model(page).locator('canvas')
+  await expect(canvas).toBeVisible()
+  const widthBefore = (await canvas.boundingBox())?.width ?? 0
+
   await openFindingsTab(page)
   await expect(reportPane(page)).toBeHidden()
   await expect
@@ -80,7 +125,6 @@ test('the model can be viewed on its own and the report brought back', async ({
     .toBeGreaterThan(widthBefore)
 
   await openReportTab(page)
-  await expect(pdfPage).toBeInViewport()
   await expect(canvas).toBeInViewport()
 })
 

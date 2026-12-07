@@ -50,6 +50,12 @@ function confirmButton() {
   return screen.getByRole('button', { name: 'Confirm and see the skeleton' })
 }
 
+// A quote of the report, whose listed words are explained inside it (S9.1).
+function quoted(text: string) {
+  return (_content: string, element: Element | null) =>
+    element?.tagName === 'BLOCKQUOTE' && element.textContent === text
+}
+
 function withFinding(change: Partial<Finding>) {
   return { findings: [{ ...radius, ...change }] }
 }
@@ -77,10 +83,28 @@ test('shows every finding with the report wording it came from', async () => {
     'radius (forearm bone, thumb side), left side',
   )
   expect(
-    card().getByText('Mildly angulated distal left radius fracture.'),
+    card().getByText(quoted('Mildly angulated distal left radius fracture.')),
   ).toBeDefined()
   expect(card().getByText('Will be marked on the skeleton')).toBeDefined()
   expect(card().queryByText('Entered by you')).toBeNull()
+})
+
+test('a bone word in the report wording opens its everyday name', async () => {
+  showDraft()
+  await renderScreen()
+  const quote = card().getByText(
+    quoted('Mildly angulated distal left radius fracture.'),
+  )
+  fireEvent.click(
+    within(quote as HTMLElement).getByRole('button', {
+      name: 'radius: what it means',
+    }),
+  )
+  const explanation = screen.getByRole('dialog', { name: 'radius' })
+  expect(explanation.textContent).toContain(
+    'Refers to the forearm bone, thumb side, or a part of it.',
+  )
+  expect(explanation.textContent).toContain('Ask your care team')
 })
 
 test('nothing is saved until the patient confirms', async () => {
@@ -128,7 +152,7 @@ test('changing the side labels the finding as entered by the patient', async () 
   expect(card().getByText('Entered by you')).toBeDefined()
   expect(card().getByRole('heading').textContent).toContain('right side')
   expect(
-    card().getByText('Mildly angulated distal left radius fracture.'),
+    card().getByText(quoted('Mildly angulated distal left radius fracture.')),
   ).toBeDefined()
 })
 

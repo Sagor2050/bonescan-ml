@@ -1,6 +1,6 @@
 import { AuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { readReport } from './reader.ts'
+import { readPictures, readReport } from './reader.ts'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -80,4 +80,59 @@ test('sends the sign-in token, and asks Supabase only after a refused sign-in', 
   const [, request] = reader.mock.calls[0] as unknown as [string, RequestInit]
   expect(request.headers).toEqual({ Authorization: 'Bearer fictional-token' })
   expect(getUser).not.toHaveBeenCalled()
+})
+
+describe('reading pictures (S8.1)', () => {
+  const signedIn = clientWhere(stillSignedIn)
+  const pictures = [
+    new File(['a'], 'a.png', { type: 'image/png' }),
+    new File(['b'], 'b.jpg', { type: 'image/jpeg' }),
+  ]
+
+  test('sends every picture, in order, to /ocr', async () => {
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            pages: [
+              { page: 1, text: 'one' },
+              { page: 2, text: 'two' },
+            ],
+          }),
+        ),
+    )
+    vi.stubGlobal('fetch', fetch)
+    const result = await readPictures(pictures, signedIn)
+    expect(result).toEqual({
+      kind: 'read',
+      response: {
+        pages: [
+          { page: 1, text: 'one' },
+          { page: 2, text: 'two' },
+        ],
+      },
+    })
+    const [url, options] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toMatch(/\/ocr$/)
+    const sent = (options.body as FormData).getAll('file') as File[]
+    expect(sent.map((file) => file.name)).toEqual(['a.png', 'b.jpg'])
+  })
+
+  test('says when the reader can’t read pictures right now', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 503 })))
+    const result = await readPictures(pictures, signedIn)
+    expect(result.kind).toBe('failed')
+    if (result.kind === 'failed') expect(result.message).toContain('paste the report text')
+  })
+
+  test('pages out of order are the wrong format', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify({ pages: [{ page: 2, text: 'two' }] })),
+      ),
+    )
+    expect((await readPictures(pictures, signedIn)).kind).toBe('failed')
+  })
 })

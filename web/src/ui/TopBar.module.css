@@ -27,3 +27,39 @@
   align-items: center;
   gap: 0.375rem;
 }
+
+/* Mobile layout */
+@media (max-width: 767px) {
+  .bar {
+    height: auto;
+    min-height: var(--topbar-height);
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+  }
+
+  .brand {
+    flex-shrink: 0;
+  }
+
+  .nav {
+    width: auto;
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.5rem;
+  }
+
+  .nav > a,
+  .nav > button {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  .nav > a[href="/sign-in"] {
+    display: none;
+  }
+}

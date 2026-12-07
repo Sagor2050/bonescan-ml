@@ -14,3 +14,35 @@ export const REPORTS_BUCKET = 'reports'
 export function reportFilePath(userId: string, reportId: string) {
   return `${userId}/${reportId}.pdf`
 }
+
+/**
+ * The folder that keeps a report's pictures, or its one scanned PDF, as the
+ * original report (S8.1). It is the report's file_path.
+ */
+export function reportPicturesFolder(userId: string, reportId: string) {
+  return `${userId}/${reportId}`
+}
+
+const PICTURE_EXTENSIONS: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'application/pdf': 'pdf',
+}
+
+/**
+ * Where a scan image attached to a report is kept (S7.1). Scan images have a
+ * folder apart from the report's own files, so deleting one never touches them.
+ */
+export function scanImagePath(
+  userId: string,
+  reportId: string,
+  imageId: string,
+  contentType: string,
+) {
+  return `${userId}/scans/${reportId}/${imageId}.${PICTURE_EXTENSIONS[contentType] ?? 'png'}`
+}
+
+/** Where one picture is kept: its page number, then its kind, as in 2.jpg. */
+export function reportPicturePath(folder: string, page: number, file: File) {
+  return `${folder}/${page}.${PICTURE_EXTENSIONS[file.type] ?? 'png'}`
+}

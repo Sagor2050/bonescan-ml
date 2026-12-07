@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { type Finding, type Side } from '../findings/types.ts'
+import ExplainedText from '../glossary/ExplainedText.tsx'
 import { CheckIcon, PlusIcon } from '../ui/icons.tsx'
 import { boneLabel, useBones, type Bone } from '../viewer/bones.ts'
 import type { DraftFinding } from './draftReport.ts'
@@ -136,7 +137,7 @@ function FindingCard({
           <p className={styles.sourceLabel}>Your report says:</p>
           {reportWording(finding).map((text) => (
             <blockquote key={text} className={styles.quote}>
-              {text}
+              <ExplainedText text={text} />
             </blockquote>
           ))}
         </div>
@@ -145,19 +146,22 @@ function FindingCard({
       {finding.bone && (
         <p className={styles.words}>
           Part:{' '}
-          {finding.part.length > 0
-            ? finding.part.map(partLabel).join(', ')
-            : 'the whole bone'}
+          {finding.part.length > 0 ? (
+            <ExplainedText text={finding.part.map(partLabel).join(', ')} />
+          ) : (
+            'the whole bone'
+          )}
         </p>
       )}
       {finding.type_words.length > 0 && (
         <p className={styles.words}>
-          Words used: {finding.type_words.join(', ')}
+          Words used: <ExplainedText text={finding.type_words.join(', ')} />
         </p>
       )}
       {finding.healing_words.length > 0 && (
         <p className={styles.words}>
-          Healing words in your report: {finding.healing_words.join(', ')}
+          Healing words in your report:{' '}
+          <ExplainedText text={finding.healing_words.join(', ')} />
         </p>
       )}
 

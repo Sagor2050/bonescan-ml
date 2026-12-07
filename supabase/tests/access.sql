@@ -95,6 +95,79 @@ select testkit.must_fail(
     values ('reports', 'aaaaaaaa-0000-0000-0000-000000000001/planted.pdf')$$,
   'B plants a file in A''s folder');
 
+-- A report from pictures keeps them in a folder of their own (S8.1). Only its
+-- owner can reach them.
+select testkit.act_as('bbbbbbbb-0000-0000-0000-000000000002');
+insert into public.reports (id, source, raw_text, exam_date, exam_date_source, file_path)
+values ('44444444-0000-0000-0000-000000000004', 'pictures', 'checked text', '2026-09-14',
+        'report', 'bbbbbbbb-0000-0000-0000-000000000002/44444444-0000-0000-0000-000000000004');
+insert into storage.objects (bucket_id, name) values
+  ('reports', 'bbbbbbbb-0000-0000-0000-000000000002/44444444-0000-0000-0000-000000000004/1.png'),
+  ('reports', 'bbbbbbbb-0000-0000-0000-000000000002/44444444-0000-0000-0000-000000000004/2.jpg');
+select testkit.must_affect($$select * from storage.objects$$, 2, 'B reads own pictures');
+select testkit.must_fail(
+  $$insert into public.reports (source, raw_text, exam_date, exam_date_source)
+    values ('photo', 'x', '2026-01-01', 'patient')$$,
+  'unknown report source');
+select testkit.act_as('aaaaaaaa-0000-0000-0000-000000000001');
+select testkit.must_affect(
+  $$select * from storage.objects where name like 'bbbbbbbb%'$$, 0, 'A sees none of B''s pictures');
+select testkit.must_affect(
+  $$delete from storage.objects where name like 'bbbbbbbb%'$$, 0, 'A can''t delete B''s pictures');
+select testkit.act_as('bbbbbbbb-0000-0000-0000-000000000002');
+select testkit.must_affect($$delete from storage.objects$$, 2, 'B deletes own pictures');
+select testkit.must_affect($$delete from public.reports$$, 1, 'B deletes own picture report');
+
+-- Scan images attached to a report (S7.1): only its owner reaches them, at most
+-- 10 per report, and they are never changed.
+select testkit.act_as('aaaaaaaa-0000-0000-0000-000000000001');
+insert into public.scan_images (report_id, file_path, file_name, content_type)
+select '11111111-0000-0000-0000-000000000001',
+       'aaaaaaaa-0000-0000-0000-000000000001/scans/11111111-0000-0000-0000-000000000001/' || n || '.png',
+       'xray-' || n || '.png', 'image/png'
+from generate_series(1, 10) as n;
+select testkit.must_affect($$select * from public.scan_images$$, 10, 'A reads own scan images');
+select testkit.must_fail(
+  $$insert into public.scan_images (report_id, file_path, content_type)
+    values ('11111111-0000-0000-0000-000000000001',
+            'aaaaaaaa-0000-0000-0000-000000000001/scans/11111111-0000-0000-0000-000000000001/11.png',
+            'image/png')$$,
+  'an 11th scan image');
+select testkit.must_fail(
+  $$update public.scan_images set file_name = 'renamed'$$, 'A changes a scan image');
+-- The view label is the one thing that can change (S7.2).
+select testkit.must_affect(
+  $$update public.scan_images set view = 'lateral' where file_name = 'xray-1.png'$$,
+  1, 'A labels a scan image''s view');
+select testkit.must_affect(
+  $$update public.scan_images set view = null where file_name = 'xray-1.png'$$,
+  1, 'A clears a scan image''s view');
+select testkit.must_fail(
+  $$update public.scan_images set view = 'sideways'$$, 'a view that is not in Requirements A.7');
+select testkit.must_fail(
+  $$update public.scan_images set view = 'front', file_path = 'elsewhere.png'$$,
+  'A moves a scan image while labeling it');
+select testkit.must_fail(
+  $$insert into public.scan_images (report_id, file_path, content_type)
+    values ('11111111-0000-0000-0000-000000000001',
+            'aaaaaaaa-0000-0000-0000-000000000001/scans/11111111-0000-0000-0000-000000000001/x.gif',
+            'image/gif')$$,
+  'a scan image that is not JPEG, PNG, or PDF');
+select testkit.must_affect(
+  $$delete from public.scan_images where file_name = 'xray-10.png'$$, 1, 'A removes a scan image');
+
+select testkit.act_as('bbbbbbbb-0000-0000-0000-000000000002');
+select testkit.must_affect($$select * from public.scan_images$$, 0, 'B sees none of A''s scan images');
+select testkit.must_affect($$delete from public.scan_images$$, 0, 'B can''t remove A''s scan images');
+select testkit.must_affect(
+  $$update public.scan_images set view = 'front'$$, 0, 'B can''t label A''s scan images');
+select testkit.must_fail(
+  $$insert into public.scan_images (report_id, file_path, content_type)
+    values ('11111111-0000-0000-0000-000000000001',
+            'bbbbbbbb-0000-0000-0000-000000000002/scans/11111111-0000-0000-0000-000000000001/x.png',
+            'image/png')$$,
+  'B attaches a scan image to A''s report');
+
 -- An account with an unconfirmed email can't store reports (S6.1).
 select testkit.act_as('cccccccc-0000-0000-0000-000000000003');
 select testkit.must_fail(
@@ -141,6 +214,7 @@ reset role;
 select testkit.must_affect($$select * from auth.users where id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 0, 'A''s account is gone');
 select testkit.must_affect($$select * from public.reports where user_id = 'aaaaaaaa-0000-0000-0000-000000000001'$$, 0, 'A''s reports are gone');
 select testkit.must_affect($$select * from public.findings where report_id = '11111111-0000-0000-0000-000000000001'$$, 0, 'A''s findings are gone');
+select testkit.must_affect($$select * from public.scan_images where report_id = '11111111-0000-0000-0000-000000000001'$$, 0, 'A''s scan images are gone');
 
 -- The same email address can sign up again (S6.3). A new id means an empty account.
 insert into auth.users values ('aaaaaaaa-0000-0000-0000-00000000000a', now());

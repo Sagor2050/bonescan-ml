@@ -32,6 +32,39 @@ A refusal is `{ "refusal": code, "message": text }`, where `code` is `not_pdf`,
 `too_large`, `too_many_pages`, or `no_text`. Show `message` to the patient.
 Nothing is kept in any of these cases.
 
+A PDF with no text, such as a scanned report, is refused with `no_text`. The
+web app can then send it to `POST /ocr` (below) instead.
+
+## Reports from pictures (S8.1)
+
+`POST /ocr` as `multipart/form-data`, with the same sign-in as `POST /read`.
+Send the pages as repeated `file` fields, in the order the patient chose:
+
+- 1 to 10 PNG or JPEG pictures, each at most 10 MB, or
+- one PDF of scanned pages, at most 10 MB and 10 pages.
+
+It reads the text with Tesseract on the reader's own server and returns
+`{ "pages": [{ "page": 1, "text": "..." }, ...] }`, one entry per page, in the
+order sent. It picks out no findings. The patient checks and corrects the text,
+then the web app sends the corrected text to `POST /read` as `text`.
+
+| Status | Meaning                                               | Body          |
+| ------ | ----------------------------------------------------- | ------------- |
+| 200    | Every page was read                                   | `OcrResponse` |
+| 401    | The token is missing or not valid                     | None the app relies on |
+| 422    | The pictures were refused, or no files were sent      | `Refusal`, when refused |
+| 503    | Tesseract isn't available on the reader               | None the app relies on |
+
+Refusals add three codes: `not_image` (not a PNG, JPEG, or PDF that opens),
+`too_many_images` (more than 10), and `unreadable_page`. They can also be
+`too_large`, `too_many_pages`, or `not_pdf`. An `unreadable_page` refusal adds
+`pages`, the page numbers (from 1) that couldn't be read, and its `message`
+names them. No other refusal has `pages`. If any page can't be read, no text is
+returned for any page.
+
+A page counts as readable when Tesseract finds at least 3 words with an average
+confidence of at least 60%. These are starting values until OQ2 is tested.
+
 ## ReadResponse
 
 - `text`: the report text, as extracted or pasted.

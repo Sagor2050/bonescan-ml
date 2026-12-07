@@ -1,6 +1,7 @@
 import { lazy, Suspense } from 'react'
 import AccountScreen from './account/AccountScreen.tsx'
 import AddReportScreen from './add-report/AddReportScreen.tsx'
+import CheckTextScreen from './add-report/CheckTextScreen.tsx'
 import VerifyFindingsScreen from './add-report/VerifyFindingsScreen.tsx'
 import HomePage from './pages/HomePage.tsx'
 import RegisterPage from './pages/RegisterPage.tsx'
@@ -40,6 +41,14 @@ const routes: Route[] = [
     render: () => (
       <WorkspaceLayout>
         <AddReportScreen />
+      </WorkspaceLayout>
+    ),
+  },
+  {
+    path: paths.checkText,
+    render: () => (
+      <WorkspaceLayout>
+        <CheckTextScreen />
       </WorkspaceLayout>
     ),
   },

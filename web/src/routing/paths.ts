@@ -6,6 +6,7 @@ export const paths = {
   createAccount: '/create-account', // A.2
   resetPassword: '/reset-password', // A.2
   addReport: '/add-report', // A.3
+  checkText: '/check-text', // S8.1: the text read from pictures
   verifyFindings: '/verify-findings', // A.4
   report: '/reports/:reportId', // A.5
   changeReport: '/reports/:reportId/change',
