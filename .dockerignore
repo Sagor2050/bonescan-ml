@@ -1,0 +1,8 @@
+# The reader's image needs only reader/requirements.txt, reader/app, and
+# web/public/shared/bones.json (see Dockerfile). Leave everything else out, so
+# no local secrets, data, or test files reach the build.
+*
+!reader/requirements.txt
+!reader/app/
+!web/public/shared/bones.json
+**/__pycache__
