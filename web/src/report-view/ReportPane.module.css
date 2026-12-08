@@ -30,6 +30,9 @@
   border-radius: 0;
   background: #525659;
   color: #f1f3f4;
+  /* The scrollbar's room is kept whether or not it shows, so the pages don't
+     move or change size as it comes and goes (#157). */
+  scrollbar-gutter: stable;
 }
 
 .pdfPages:focus-visible {

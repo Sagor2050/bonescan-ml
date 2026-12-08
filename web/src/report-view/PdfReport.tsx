@@ -229,6 +229,26 @@ function PdfPage({
   )
 }
 
+// How wide this browser's scrollbars are: 0 where they float over the page, as
+// on a Mac with a trackpad, and about 15 pixels with a mouse or on Windows.
+function scrollbarWidth() {
+  const probe = document.createElement('div')
+  probe.style.cssText =
+    'position:absolute;top:-9999px;width:100px;height:100px;overflow:scroll'
+  document.body.append(probe)
+  const width = probe.offsetWidth - probe.clientWidth
+  probe.remove()
+  return width
+}
+
+function borderWidth(element: HTMLElement) {
+  const style = getComputedStyle(element)
+  return (
+    Number.parseFloat(style.borderLeftWidth || '0') +
+    Number.parseFloat(style.borderRightWidth || '0')
+  )
+}
+
 async function pageSizes(pdf: PDFDocumentProxy) {
   return Promise.all(
     Array.from({ length: pdf.numPages }, async (_page, index) => {
@@ -285,12 +305,17 @@ function PdfReport({
   }, [report])
 
   // The pane scrolls, and the pages can be wider than it, so it's the pane's
-  // width that the pages fit to.
+  // width that the pages fit to. That width leaves room for a scrollbar whether
+  // or not one shows. Otherwise a page about as tall as the pane flickers: its
+  // scrollbar narrows the pane, the narrower page fits, the scrollbar goes, the
+  // page grows back, and so on (#157).
   useEffect(() => {
     const pane = containerRef.current?.parentElement
     if (!pane) return
+    const scrollbar = scrollbarWidth()
     const observer = new ResizeObserver(() => {
-      const available = pane.clientWidth - PAGE_MARGIN * 2
+      const available =
+        pane.offsetWidth - borderWidth(pane) - scrollbar - PAGE_MARGIN * 2
       // A hidden pane has no width. Keep the pages as they are.
       if (available > 0) setWidth(available)
     })
